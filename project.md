@@ -3057,6 +3057,13 @@ one nobody runs. The
 applet grew from 765,040 to 1,381,632 bytes for it, stripped, at -Os
 (2026-12-10); `TUI=no` is there for whoever would rather not.
 
+**The objects depend on the vendored headers, which took saying.** qmake
+recorded `~/src/qtty`'s, beside this tree, while the compiler read the
+submodule's, so moving the pin would have recompiled nothing. The last
+lines of `bbq-predictor.pro` are raidcfgd's fix for it and `make
+check-depends` its check, in `make check`: it failed on six headers
+before and passes after.
+
 ## 5. Build
 
 - `make` builds the app. It does not build tests.

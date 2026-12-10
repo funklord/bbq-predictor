@@ -438,6 +438,12 @@ $(PUBLISH_TARGET): $(PUBLISH_BUILD_DIR)/$(PUBLISH_TARGET)
 	mv -f $(PUBLISH_TARGET).new $(PUBLISH_TARGET)
 endif
 
+# What the objects depend on is in this tree, and not in a checkout of a
+# vendored project beside it (tool/check_depends.py). Read from what qmake
+# wrote, so after a build.
+check-depends: $(ARTIFACT) $(PUBLISH_ARTIFACT)
+	@python3 tool/check_depends.py $(BUILD_DIR)/Makefile $(PUBLISH_BUILD_DIR)/Makefile
+
 # The publisher links nothing that draws (sec 15.13), read from the ELF
 # header the dynamic loader reads. A QColor or a QPixmap reaching a core
 # source pulls Gui in silently -- the build succeeds and the server package
@@ -760,7 +766,7 @@ style-signals:
 #
 # `test` joined this the moment test/ became real, which was the whole
 # point of the target that failed until then.
-check: style test check-publish-libraries check-android-compile
+check: style test check-publish-libraries check-depends check-android-compile
 
 # THE ANDROID-ONLY CODE, COMPILED (project.md sec 11.13).
 #
@@ -1177,6 +1183,6 @@ FORCE:
         style-signals style-man style-palette style-exits style-xml \
         style-wiring style-setup style-tests style-links test-clocks fuzz-serve fuzz-wire \
         fuzz-providers \
-        submodules check-publish-libraries check-android-compile \
+        submodules check-publish-libraries check-depends check-android-compile \
         android android-aab \
         deb-daedalus deb-clean check-boot install install-applet install-server uninstall clean veryclean distclean help

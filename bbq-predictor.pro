@@ -148,3 +148,11 @@ HEADERS += \
 	PRE_TARGETDEPS += $$BBQ_QTTY_LIB
 	QT += dbus
 }
+
+# At the end, after every INCLUDEPATH. Built from build/, qmake looks for a
+# header one directory too high first, and where ~/src/qtty sits beside
+# this tree it recorded that checkout's headers as what the objects depend
+# on, while the compiler read the vendored ones: moving the submodule's pin
+# recompiled nothing. tool/check_depends.py holds the result to this tree.
+CONFIG -= depend_includepath
+DEPENDPATH += $$INCLUDEPATH
