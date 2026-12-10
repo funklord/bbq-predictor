@@ -280,6 +280,12 @@ public:
 	const bbq_server_state &server_state() const { return m_server_state; }
 
 	const bbq_composite &composite() const { return m_composite; }
+
+	/*
+	 * Shows a saved fetch in place of one: the bands are taken as they
+	 * are and nothing is asked of anybody, archived or scored.
+	 */
+	void show_saved(const bbq_composite &saved);
 	bool is_busy() const { return m_outstanding > 0; }
 
 

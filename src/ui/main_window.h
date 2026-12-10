@@ -79,6 +79,13 @@ public:
 	void set_history_path(const QString &path) { m_history_path = path; }
 
 	/*
+	 * Instead of begin(): a fetch saved with --save-bands, shown as it
+	 * was around the moment it was made for. Opens no store and asks the
+	 * network for nothing, so a picture can be taken twice.
+	 */
+	void show_saved(const bbq_composite &saved, qint64 about_utc);
+
+	/*
 	 * Goes through the checkbox rather than straight to the graph, so
 	 * the control cannot disagree with the picture. It did: --wind drew
 	 * wind and left the box unticked.

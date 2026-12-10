@@ -14,6 +14,8 @@
 #                        SET, not for a value -- see BUILD FLAGS.
 #   make SANITIZE=1   -- add ASan+UBSan, independent of DEBUG
 #   make run          -- build and run it
+#   make screenshots  -- the README's pictures, from this build and from
+#                        made-up weather. Needs faketime and tmux
 #   make test         -- build and run the suite. Built by this target and
 #                        by nothing else, so a plain build stays fast --
 #                        which is paid for by never judging a test from a
@@ -464,6 +466,11 @@ check-publish-libraries: $(PUBLISH_ARTIFACT)
 
 run: $(ARTIFACT)
 	./$(ARTIFACT)
+
+# The README's pictures, from this build and from made-up weather
+# (tool/screenshot.py). Needs faketime and tmux; overwrites the last ones.
+screenshots: $(ARTIFACT)
+	python3 tool/screenshot.py $(ARTIFACT)
 
 # --- Android ---------------------------------------------------------------
 # The build rule is this project's; everything around it is tool/android.mk.
@@ -1166,7 +1173,7 @@ help:
 
 FORCE:
 
-.PHONY: all run test tests-build check style style-source style-tool style-docs hooks \
+.PHONY: all run screenshots test tests-build check style style-source style-tool style-docs hooks \
         style-signals style-man style-palette style-exits style-xml \
         style-wiring style-setup style-tests style-links test-clocks fuzz-serve fuzz-wire \
         fuzz-providers \

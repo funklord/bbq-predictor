@@ -1177,6 +1177,29 @@ void bbq_main_window::set_smoothing(int seconds) {
 	}
 }
 
+void bbq_main_window::show_saved(const bbq_composite &saved, qint64 about_utc) {
+	/* The corrected band is an overlay and never one of the bands. */
+	bbq_composite bands;
+	bbq_series corrected;
+	for (const bbq_series &series : saved.all()) {
+		if (series.band() == bbq_band::corrected) {
+			corrected = series;
+		} else {
+			bands.set_series(series);
+		}
+	}
+	m_feed->show_saved(bands);
+	m_graph->set_corrected(corrected);
+
+	/* Left following the clock where that shows it, which it may not. */
+	const qint64 from = m_graph->view_from_utc();
+	const qint64 span = m_graph->view_span_s();
+	const qint64 age = QDateTime::currentSecsSinceEpoch() - about_utc;
+	if (qAbs(age) > 3600) {
+		m_graph->set_view(from - age, span);
+	}
+}
+
 void bbq_main_window::begin(const QString &station_id, const QString &geocode) {
 	/*
 	 * The command line overrides the file for this run and does not

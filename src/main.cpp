@@ -1259,7 +1259,29 @@ int main(int argc, char *argv[]) {
 	}
 
 	window.set_history_path(history_path);
-	window.begin(station, geocode);
+
+	/*
+	 * A saved fetch in place of a live one, as --sweep takes it: the
+	 * README's pictures are made from one nobody's station supplied.
+	 * After the event loop starts, since what a shot waits for is said
+	 * once and is connected below.
+	 */
+	const QString load = bbq_option_value(arguments, QStringLiteral("--load-bands"));
+	if (load.isEmpty()) {
+		window.begin(station, geocode);
+	} else {
+		bbq_composite saved;
+		qint64 about = 0;
+		QString why;
+		if (!bbq_read_band_file(load, &saved, &about, &why)) {
+			QTextStream error(stderr);
+			error << "bbq-predictor: " << load << ": " << why << "\n";
+			return 2;
+		}
+		QTimer::singleShot(0, &window, [&window, saved, about]() {
+			window.show_saved(saved, about);
+		});
+	}
 
 	/*
 	 * The tray icon, rendered to a file. A tray cannot be screenshotted

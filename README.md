@@ -11,6 +11,11 @@ source is shown in its own app, as hourly icons or a smoothed line,
 and none of them says how often its forecasts have been right where
 you are.
 
+![The window: temperature as a red line with its bias-corrected forecast
+dashed beside it, a shower in the night as a blue area, the good grilling
+hours shaded orange, and the controls in a row
+below](doc/screenshot/window.png)
+
 bbq-predictor puts all of it on one graph: the station's own readings
 up to now, then radar for the next two hours, then the quarter-hourly
 and hourly forecasts, on one continuous time axis at the resolution
@@ -214,6 +219,21 @@ The Qt version is whichever is installed; the NDK is not a free choice.
 It must match the one the kit names in its own `mkspecs/qdevice.pri`, and
 `make android-check` compares them -- a mismatch builds and installs
 perfectly and then fails to load on the device.
+
+## In a terminal
+
+`bbq-predictor --tui` is the same window in a terminal, over ssh for
+instance, through [qtty](https://github.com/funklord/qtty). Where the
+terminal can show pictures -- kitty's protocol, sixel or iTerm2's -- the
+graph is the painted one; anywhere else it is drawn in characters:
+
+![The same window in a terminal: the temperature and the chance of rain as
+lines of dots, the rain as bars, the grilling hours as an orange rule and
+the controls in text below](doc/screenshot/terminal.svg)
+
+Left and Right step the readout through the samples, `+` and `-` zoom,
+Home goes back to now, Tab reaches the controls and Ctrl-C quits. The
+same keys work in the window.
 
 ## Looking at it
 

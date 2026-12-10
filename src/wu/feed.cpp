@@ -755,6 +755,12 @@ void bbq_wu_feed::tick() {
 	}
 }
 
+void bbq_wu_feed::show_saved(const bbq_composite &saved) {
+	m_composite = saved;
+	emit updated();
+	emit settled();
+}
+
 void bbq_wu_feed::set_station(const QString &station_id) {
 	if (station_id == m_station_id) {
 		return;

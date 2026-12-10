@@ -3037,7 +3037,16 @@ where the terminal's cell is twice the grid's. Reported to qtty's inbox
 2026-12-10; a picture already the size of its cells would need no
 scaling, and this would then send one.
 
-### 4.4.3 How it is built
+### 4.4.3 The README's pictures
+
+`make screenshots` takes both, the window and the terminal, from the
+current build (claude-guidelines' rule, inbox 20261126T2151Z). **The
+weather in them is made up** by `tool/screenshot.py`, under faketime and
+with settings of its own, so they name nobody's station and two runs give
+the same bytes. The window got a way to show a saved fetch for it:
+`--load-bands` with `--shot` or `--tui`, where it was the sweep's alone.
+
+### 4.4.4 How it is built
 
 qtty is a submodule, built into `$(BUILD_DIR)/qtty` by its own project
 file, and only `src/tui/terminal.cpp` and its test know it. `TUI=no`
