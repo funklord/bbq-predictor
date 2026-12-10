@@ -8,6 +8,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Process;
 import android.util.Log;
 
 import org.qtproject.qt.android.BbqJobLoader;
@@ -98,12 +99,19 @@ public class FetchJobService extends JobService {
 
 		/*
 		 * Qt cannot be started twice in one process, so the process goes
-		 * with it, as QtServiceBase's own onDestroy does. Only when Qt
-		 * was started here.
+		 * with it. Only when Qt was started here.
+		 *
+		 * KILLED, AND NOT EXITED (project.md sec 17.9). QtServiceBase
+		 * calls System.exit(), which runs every static destructor while
+		 * ART's threads are still working, and on Android 17 the JIT's
+		 * thread then died of a SIGSEGV at the end of every fetch. main()
+		 * stops Qt's own thread from doing the same. Nothing is owed to a
+		 * destructor: the fetch has returned, so the archive is committed,
+		 * the picture renamed into place and the report flushed -- and a
+		 * job the system stops halfway is one Android may kill anyway.
 		 */
 		if (qt_started) {
-			BbqJobLoader.stop();
-			System.exit(0);
+			Process.killProcess(Process.myPid());
 		}
 	}
 

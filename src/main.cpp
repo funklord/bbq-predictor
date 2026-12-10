@@ -358,6 +358,15 @@ int main(int argc, char *argv[]) {
 		QtAndroidPrivate::acuqireServiceSetup(0);
 		QtAndroidPrivate::setOnBindListener(&listener);
 
+		/*
+		 * AND NO exit() WHEN THIS RETURNS (sec 17.9). Qt's thread calls
+		 * it once main() is done, unless told not to as Qt's embedded
+		 * loader tells it, and exit() runs the static destructors under
+		 * ART's live threads: on Android 17 the JIT's then died of a
+		 * SIGSEGV. The job kills the process instead, once it is done.
+		 */
+		qputenv("QT_ANDROID_NO_EXIT_CALL", "1");
+
 		QApplication service(argc, argv);
 #else
 		QCoreApplication service(argc, argv);

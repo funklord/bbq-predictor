@@ -9,8 +9,9 @@ import android.util.Log;
  * IN QT'S PACKAGE BECAUSE WHAT IT CALLS IS PACKAGE-PRIVATE. The service
  * loader, QtNative's start and QtLoader's result are not public, and
  * QtServiceBase -- the only thing that calls them -- extends Service, so
- * a JobService cannot inherit it. This is QtServiceBase's onCreate and
- * onDestroy, line for line, from Qt 6.12's own source. A Qt release that
+ * a JobService cannot inherit it. This is QtServiceBase's onCreate,
+ * line for line, from Qt 6.12's own source; its onDestroy is not wanted,
+ * since the job kills the process instead (sec 17.9). A Qt release that
  * renames any of it fails here at compile time, which is the loud end of
  * depending on another project's internals.
  *
@@ -59,14 +60,5 @@ public final class BbqJobLoader {
 		}
 
 		return false;
-	}
-
-	/*
-	 * Qt's teardown. The process cannot start Qt a second time, so the
-	 * caller exits it afterwards, as QtServiceBase does.
-	 */
-	public static void stop() {
-		QtNative.terminateQtNativeApplication();
-		QtNative.setService(null);
 	}
 }

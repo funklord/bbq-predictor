@@ -10260,6 +10260,40 @@ activity, for any reason, is known to bring this with it.
 The other beerssh message (20261113T0600Z), on the kit updated in place,
 is what sec 11.15 acts on.
 
+### 17.9 The process is killed, since exit() crashed on Android 17
+
+From hull (inbox 20261202T2355Z): on an AOSP Android 17 phone every
+fetch ended with a SIGSEGV at address 0 in ART's "Jit thread pool", on
+x86_64 and arm64, 45 ms after the fetch returned. Nothing was lost, since
+the work was done by then, but Android logs a native crash per fetch,
+every quarter of an hour.
+
+**exit() runs every static destructor while ART's threads still work.**
+It was called from two places, and stopping one was not enough:
+
+- `onDestroy` called `System.exit(0)`, copied from QtServiceBase. It
+  kills the process now.
+- Qt's own thread calls `exit(ret)` once `main()` has returned.
+  `QtServiceBase` is not what runs here, so Qt takes its embedded path
+  and terminates itself at once. `QT_ANDROID_NO_EXIT_CALL`, which Qt's
+  own embedded loader sets, turns that off, and `main()` sets it for the
+  fetch.
+
+Measured 2026-12-10 on a Cuttlefish phone of the same build (16968706,
+x86_64), the job forced with the app in front:
+
+    before                          3 crashes in 3 fetches
+    killed in onDestroy alone       2 in 6, those two ending
+                                    EXIT_SELF status=2, the fetch's own
+                                    return code
+    both                            0 in 7, every one SIGNALED status=9
+
+A kill skips flushes, so what matters has to be down before `fetchDone`:
+SQLite's commits are, the picture is renamed into place, and
+`fetch.log` is flushed by hand. With a station set the log was whole to
+its last line. **`qApp`'s destructor runs as before**, since `main()`
+still returns; only the statics' are skipped.
+
 ## 16.22 The widget was placed, and the picture was the wrong size
 
 The positive path sec 16.21.1 left open was finally exercised: a widget
