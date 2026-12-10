@@ -6167,6 +6167,38 @@ of thin data rather than confidently subtracting a bias measured from
 two samples. It engaged the moment it had evidence, which is the
 behaviour sec 12.5 asked for.
 
+
+### 12.21 A forecast is scored once, whoever is looking
+
+Found 2026-12-10 by asking what `--tui` makes common: two copies of the
+applet on one archive, the tray's and one over ssh. `verify()` read the
+queue, and then added the scores and emptied it in a transaction of its
+own. Two processes that had both read it both scored it, and the sums in
+`verification` are permanent. **The phone had this already**: its
+background fetch is a process of its own (sec 17.7) and verifies beside
+the open app.
+
+The delete comes first now, and only the process whose delete removed
+the row scores it. As the transaction's first write it waits for the
+other's and then sees what that left, which a check made before it would
+not. `a_forecast_another_process_scored_is_not_scored_again` holds the
+write lock across the moment between the two, and scored four for none
+before.
+
+**The same change ended a second way to count twice**, a rare one. Sec
+12.7 pairs a forecast with a reading within 150 seconds, "about half" a
+five-minute cadence, so that it cannot match two. ISTOCK877's commonest
+interval is 276 seconds, so it can: of the quarter hours the desktop
+archive has its readings for, 3 in 960 have two, and none of the three
+other stations' 397. Such a forecast was scored by both. The nearest
+reading scores it now, and the other finds it gone.
+
+**The epoch is not moved** (sec 16.120). What is stored is the same
+quantity by the same rule, with some forecasts weighted twice in the past,
+by two readings minutes apart; a bump would empty the record to remove a
+weight, and what the applet says then is still the holder's question (sec
+16.120.5). How often two processes did overlap is not recoverable.
+
 ## 13. Navigating the graph
 
 **Drag to pan, wheel to zoom about the cursor, double-click to return to

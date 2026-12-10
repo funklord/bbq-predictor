@@ -1,4 +1,6 @@
 #include <cmath>
+#include <thread>
+#include <utility>
 
 #include <QDir>
 #include <QFile>
@@ -40,6 +42,8 @@ private slots:
 	void a_forecast_is_kept_once_per_bucket_not_once_per_fetch();
 	void verifying_computes_the_standard_scores_and_empties_the_queue();
 	void bias_can_be_zero_while_the_forecast_is_useless();
+	void a_forecast_another_process_scored_is_not_scored_again();
+	void a_forecast_between_two_readings_is_scored_once_by_the_nearer();
 	void an_unverifiable_forecast_is_given_up_on();
 	void the_database_file_alone_carries_the_archive();
 	void rain_is_still_scored_through_a_dry_spell();
@@ -261,6 +265,98 @@ void test_history::bias_can_be_zero_while_the_forecast_is_useless() {
 	QCOMPARE(score.bias, 0.0);
 	QCOMPARE(score.mean_absolute_error, 10.0);
 	QCOMPARE(score.root_mean_square_error, 10.0);
+}
+
+/*
+ * Two processes on one archive: the tray applet beside --tui over ssh, or
+ * the phone's background fetch beside its app. Both read the queue, and
+ * whichever waited for the other to write must not score what that one
+ * has. Built by holding the write lock over the moment between the two,
+ * so it does not depend on which of them runs faster.
+ */
+void test_history::a_forecast_another_process_scored_is_not_scored_again() {
+	QTemporaryDir directory;
+	const QString path = directory.filePath(QStringLiteral("h.sqlite"));
+	const QString station = QStringLiteral("ITEST1");
+	const qint64 valid = 1003600;
+
+	bbq_history reader;
+	QVERIFY(reader.open(path));
+	reader.record_forecast(station, forecast_of(bbq_band::hourly, valid, 4, 15.0), 1000000);
+	std::vector<bbq_sample> samples;
+	for (int i = 0; i < 4; ++i) {
+		bbq_sample sample;
+		sample.start_utc = valid + i * 3600;
+		sample.duration_s = 300;
+		sample.temperature = 17.0;
+		samples.push_back(sample);
+	}
+	bbq_series observed(bbq_band::observed, QStringLiteral("wunderground"));
+	observed.set_samples(samples);
+	reader.record_observations(station, observed);
+
+	{
+		QSqlDatabase other = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"),
+		                                               QStringLiteral("other"));
+		other.setDatabaseName(path);
+		QVERIFY(other.open());
+		QSqlQuery query(other);
+		QVERIFY(query.exec(QStringLiteral("BEGIN IMMEDIATE")));
+
+		int verified = -1;
+		std::thread second([&]() {
+			bbq_history store;
+			if (store.open(path)) {
+				verified = store.verify(station);
+			}
+		});
+
+		/* Long enough to have read the queue; far from the busy timeout. */
+		QTest::qSleep(700);
+		const bool taken = query.exec(QStringLiteral("DELETE FROM forecast_pending")) &&
+		                   query.exec(QStringLiteral("COMMIT"));
+		second.join();
+		QVERIFY(taken);
+		QCOMPARE(verified, 0);
+		other.close();
+	}
+	QSqlDatabase::removeDatabase(QStringLiteral("other"));
+
+	const bbq_verification hour = reader.verification(
+	        station, bbq_band::hourly, QStringLiteral("temperature"), bbq_lead_bucket::hour);
+	QCOMPARE(hour.count, 0);
+}
+
+/*
+ * A station reports every 264 to 300 seconds and a pair may be 150 apart,
+ * so a forecast can have a reading on either side of it. It was scored by
+ * both and counted as two.
+ */
+void test_history::a_forecast_between_two_readings_is_scored_once_by_the_nearer() {
+	QTemporaryDir directory;
+	bbq_history store;
+	QVERIFY(store.open(directory.filePath(QStringLiteral("h.sqlite"))));
+	const QString station = QStringLiteral("ITEST1");
+	const qint64 valid = 1003600;
+	store.record_forecast(station, forecast_of(bbq_band::hourly, valid, 1, 15.0), 1000000);
+
+	std::vector<bbq_sample> samples;
+	for (const auto &[offset, warm] : {std::pair<int, double>{-140, 10.0}, {124, 17.0}}) {
+		bbq_sample sample;
+		sample.start_utc = valid + offset;
+		sample.duration_s = 264;
+		sample.temperature = warm;
+		samples.push_back(sample);
+	}
+	bbq_series observed(bbq_band::observed, QStringLiteral("wunderground"));
+	observed.set_samples(samples);
+	store.record_observations(station, observed);
+
+	QCOMPARE(store.verify(station), 1);
+	const bbq_verification hour = store.verification(
+	        station, bbq_band::hourly, QStringLiteral("temperature"), bbq_lead_bucket::hour);
+	QCOMPARE(hour.count, 1);
+	QCOMPARE(hour.bias, -2.0);
 }
 
 void test_history::an_unverifiable_forecast_is_given_up_on() {

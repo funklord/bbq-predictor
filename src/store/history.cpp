@@ -1051,6 +1051,10 @@ int bbq_history::verify(const QString &station) {
 	 * time, paired with it in one statement. Doing the matching in SQL
 	 * rather than in a loop of queries is what keeps this cheap as the
 	 * observation table grows.
+	 *
+	 * NEAREST READING FIRST, since a forecast can pair with two: stations
+	 * report every 264 to 300 seconds and the window is 300 wide. The
+	 * first one scores it, below.
 	 */
 	QSqlQuery find(database);
 	find.prepare(QStringLiteral(
@@ -1060,7 +1064,8 @@ int bbq_history::verify(const QString &station) {
 	        "FROM forecast_pending f JOIN observation o "
 	        "ON o.station = f.station "
 	        "AND o.valid_utc BETWEEN f.valid_utc - ? AND f.valid_utc + ? "
-	        "WHERE f.station = ?"));
+	        "WHERE f.station = ? "
+	        "ORDER BY ABS(o.valid_utc - f.valid_utc)"));
 	find.addBindValue(match_within_s);
 	find.addBindValue(match_within_s);
 	find.addBindValue(station);
@@ -1210,6 +1215,30 @@ int bbq_history::verify(const QString &station) {
 	const bbq_grill_policy policy;
 
 	for (const pairing &found : pairings) {
+		/*
+		 * TAKEN OUT OF THE QUEUE FIRST, AND SCORED ONLY BY WHOEVER DID
+		 * (sec 12.21). The queue was read before this transaction, so
+		 * another process on the same archive can have read it too: the
+		 * tray applet beside --tui, or the phone's background fetch
+		 * beside its app. Scoring first and deleting afterwards, both
+		 * counted the same forecasts, for good. The delete is also this
+		 * transaction's first write, so it waits for the other's and
+		 * then sees what that one left.
+		 */
+		drop.addBindValue(station);
+		drop.addBindValue(found.band);
+		drop.addBindValue(found.valid_utc);
+		drop.addBindValue(found.bucket);
+
+		if (!drop.exec()) {
+			m_last_error = drop.lastError().text();
+			continue;
+		}
+		if (drop.numRowsAffected() < 1) {
+			continue;
+		}
+		++verified;
+
 		for (int q = 0; q < 4; ++q) {
 			double error = 0.0;
 
@@ -1355,16 +1384,6 @@ int bbq_history::verify(const QString &station) {
 			}
 		}
 
-		drop.addBindValue(station);
-		drop.addBindValue(found.band);
-		drop.addBindValue(found.valid_utc);
-		drop.addBindValue(found.bucket);
-
-		if (drop.exec()) {
-			++verified;
-		} else {
-			m_last_error = drop.lastError().text();
-		}
 	}
 
 	return finish(database, &m_last_error) ? verified : 0;
