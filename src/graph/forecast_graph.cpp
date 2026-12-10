@@ -2084,7 +2084,7 @@ void bbq_forecast_graph::paintEvent(QPaintEvent *event) {
 	/*
 	 * The right gutter is measured, not chosen.
 	 *
-	 * It holds "1.0 mm/h" and "rain %", and a metric picked to look
+	 * It holds "10 mm/h" and "100% rain", and a metric picked to look
 	 * narrow clipped the first to "1.0 mm" and then to "1.0 mm/l" --
 	 * a units label losing the units, which is the only part of it
 	 * carrying information. The layout supplies a floor; the text
@@ -2092,8 +2092,10 @@ void bbq_forecast_graph::paintEvent(QPaintEvent *event) {
 	 */
 	const QFont gutter_font = scaled_font(font(), m_metrics.label_scale);
 	const QFontMetrics gutter(gutter_font);
-	const int widest = qMax(gutter.horizontalAdvance(QStringLiteral("0.0 mm/h")),
-	                        gutter.horizontalAdvance(tr("rain %")));
+	int widest = 0;
+	for (const QString &label : {tr("10+ mm/h"), tr("100% rain"), tr("100 km/h")}) {
+		widest = qMax(widest, gutter.horizontalAdvance(label));
+	}
 	/*
 	 * On mobile the plot takes the whole width and the axis numbers are
 	 * drawn ON TOP of it (project.md sec 10.5).
