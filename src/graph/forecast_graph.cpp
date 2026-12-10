@@ -1744,7 +1744,7 @@ void bbq_forecast_graph::mouseMoveEvent(QMouseEvent *event) {
 		emit view_changed(view_from_utc(), view_from_utc() + view_span_s());
 	}
 
-	const int column = static_cast<int>(event->position().x()) - m_metrics.margin_left;
+	const int column = static_cast<int>(event->position().x()) - m_plot.left();
 
 	/*
 	 * REPAINT ONLY FOR A CHANGE THE DRAWING CAN SEE (sec 16.113).

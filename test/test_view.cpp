@@ -81,6 +81,7 @@ private slots:
 	void the_sample_dots_follow_a_theme_change();
 	void a_sample_dot_lands_on_its_reading_at_any_ratio();
 	void a_pointer_move_inside_one_column_repaints_nothing();
+	void the_readout_sits_under_the_pointer_on_both_layouts();
 	void the_filled_halo_covers_every_pixel_the_ink_touches();
 	void the_filled_halo_coalesces_a_flat_run();
 	void the_filled_halo_is_the_shape_of_the_stroke_it_replaces();
@@ -1462,6 +1463,29 @@ void test_view::a_pointer_move_inside_one_column_repaints_nothing() {
 	/* The next column over is a change, and must cost a repaint. */
 	move_to(left + 101.5, 300.0);
 	QCOMPARE(graph.paints, 2);
+}
+
+/*
+ * The pointer's column is counted from where the plot starts, which is
+ * not where the margin metric says on a phone: there the axis labels are
+ * drawn inside the plot and it starts at nought (sec 10.5), while the
+ * metric still says 34. The readout sat 34 pixels left of the finger.
+ */
+void test_view::the_readout_sits_under_the_pointer_on_both_layouts() {
+	for (bbq_layout layout : {bbq_layout::desktop, bbq_layout::mobile}) {
+		counting_probe graph;
+		graph.set_layout(layout);
+		graph.resize(900, 400);
+		graph.show();
+		QApplication::processEvents();
+
+		const double left = graph.plot_rect().left();
+		const QPointF at(left + 100.5, 100.0);
+		QMouseEvent event(QEvent::MouseMove, at, at, Qt::NoButton, Qt::NoButton,
+		                  Qt::NoModifier);
+		graph.mouseMoveEvent(&event);
+		QCOMPARE(graph.cursor_column(), 100);
+	}
 }
 
 /*

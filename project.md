@@ -18299,3 +18299,18 @@ Note 9 with a service on (sec 9.2); `hull tag -d` of the two
 **New and not designed:** bbq-predictor in qtty, both a graphics view
 and a text view (sec 9.2).
 
+
+## 16.135 A finger's readout was 34 pixels left of the finger
+
+Found 2026-12-10 by reading `mouseMoveEvent` against `paintEvent`, not
+reported. On a phone the axis labels are drawn inside the plot, so the
+plot starts at x = 0 (sec 10.5), while `bbq_metrics` still holds the
+34-pixel margin it had before. The pointer's column was counted from the
+metric, so every touch parked the readout 34 logical pixels to the left,
+and the first 34 pixels of the screen cleared it. On the desktop the two
+numbers are equal, which is where it was always tried.
+
+The column is counted from `m_plot`, the rectangle the last paint used,
+as the wheel, the drag and the pinch already did.
+`the_readout_sits_under_the_pointer_on_both_layouts` read 66 for 100 on
+the mobile layout before the change.
