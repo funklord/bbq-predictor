@@ -103,9 +103,23 @@ void test_terminal::the_same_picture_is_sent_once() {
 	QVector<Qtty::CellImage> first;
 	QVector<Qtty::CellImage> second;
 	QVector<Qtty::CellImage> moved;
-	drawn(graph, &first);
+	drawn(graph, nullptr);
 	Qtty::CellBuffer buffer(80, 24);
-	Qtty::render_once(graph, buffer, &second);
+	/*
+	 * Both within one second of the clock: the line at now moves with it
+	 * and is another picture. One run in 150 had a second pass between.
+	 */
+	qint64 began = 0;
+	int tries = 0;
+	do {
+		QVERIFY2(++tries <= 20, "no two drawings fitted in one second");
+		first.clear();
+		second.clear();
+		began = QDateTime::currentSecsSinceEpoch();
+		Qtty::render_once(graph, buffer, &first);
+		Qtty::render_once(graph, buffer, &second);
+	} while (QDateTime::currentSecsSinceEpoch() != began);
+	QCOMPARE(first.size(), 1);
 	graph.set_cursor_column(200);
 	Qtty::render_once(graph, buffer, &moved);
 	QCOMPARE(second.size(), 1);
