@@ -114,6 +114,7 @@ SOURCES += \
 	src/ui/locator.cpp \
 	src/ui/theme.cpp \
 	src/ui/flow_layout.cpp \
+	src/ui/back_key.cpp \
 	src/ui/widget_picture.cpp \
 	src/ui/main_window.cpp \
 	src/ui/tray_icon.cpp
@@ -131,6 +132,7 @@ HEADERS += \
 	src/ui/locator.h \
 	src/ui/theme.h \
 	src/ui/flow_layout.h \
+	src/ui/back_key.h \
 	src/ui/widget_picture.h \
 	src/ui/main_window.h \
 	src/ui/tray_icon.h

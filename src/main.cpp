@@ -16,6 +16,7 @@
 
 #include "cli/options.h"
 #include "ui/accessibility.h"
+#include "ui/back_key.h"
 #ifdef BBQ_PORTAL
 #include "ui/desktop_portal.h"
 #endif
@@ -1167,6 +1168,9 @@ int main(int argc, char *argv[]) {
 		QObject::connect(portal.get(), &bbq_desktop_portal::scheme_changed, &window,
 		                 &bbq_main_window::follow_scheme);
 	}
+#endif
+#ifdef Q_OS_ANDROID
+	qApp->installEventFilter(new bbq_back_key(&window));
 #endif
 	bbq_tray_icon tray;
 

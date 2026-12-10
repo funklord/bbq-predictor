@@ -5056,6 +5056,31 @@ drawn, the archive written, five fetches with the app killed, and
 image format other than PNG, an SVG icon or a hardware GPS over serial
 would want its plugin added to the list.
 
+### 11.17 Back closes what is open, and only then leaves
+
+Found 2026-12-10 on an Android 16 phone, checking a fault fuzzypickles had
+reported for every Qt Widgets app here: with a drop-down, the pin list or
+the Find dialog open, Back put the app away, six times out of six, as the
+button and as the edge swipe. Qt Widgets does nothing with the key, and Qt
+sends the app to the background for a Back nobody took.
+
+`src/ui/back_key.cpp`, a filter on the application, installed on Android
+only. Three things it has to know, each read from the events on the phone:
+
+- **The button's Back comes twice**, press, press, release, release, 35 ms
+  apart. The second would close the next thing, or leave.
+- **A swipe's finger lands on the app first.** That alone closes a
+  drop-down, then Android cancels the touch, and Back arrives 130 ms later
+  with nothing open. A cancel after a touch that closed a list marks the
+  next Back as spent, for 1.5 s, so that a slow swipe is covered.
+- **A finger beside a dialog takes the focus to the window behind it**,
+  where Qt drops every key because the dialog blocks that window
+  (`processKeyEvent`), so the swipe's Back never arrived. The focus is
+  handed back to the dialog.
+
+After it, all six stay in the app with the thing closed, and Back with
+nothing open still leaves.
+
 ## 12. The history is permanent, the forecasts are not
 
 Everything before this section was an applet with no memory. Each refresh
