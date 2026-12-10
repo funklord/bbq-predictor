@@ -807,7 +807,11 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 		 * graph that is wrong, and sec 2.4 will not have that
 		 * difference living only in a terminal nobody is reading.
 		 */
-		m_last_error = band + QStringLiteral(": ") + reason;
+		/* "all" is the round that had no place to ask about. Nothing
+		 * failed, and the line above the graph says what to do. */
+		if (band != QLatin1String("all")) {
+			m_last_error = band + QStringLiteral(": ") + reason;
+		}
 		refresh_status();
 	});
 
@@ -1691,7 +1695,7 @@ void bbq_main_window::refresh_status() {
 	        bbq_grill_windows(composite, zone, now, now + 3 * 24 * 3600, policy);
 
 	if (windows.empty()) {
-		m_verdict->setText(tr("No grilling window in the next three days."));
+		m_verdict->setText(no_window_text(now));
 
 		/* Nothing to list, and a stale tooltip from the last refresh
 		 * would describe windows this one has just said do not exist. */
@@ -1841,6 +1845,24 @@ void bbq_main_window::toggle_visibility() {
 	show();
 	raise();
 	activateWindow();
+}
+
+/*
+ * As far ahead as anything was forecast, and no further (sec 7.5.1). With
+ * nothing fetched this promised three days without grilling.
+ */
+QString bbq_main_window::no_window_text(qint64 now_utc) const {
+	const qint64 ahead_s = m_feed->composite().end_utc() - now_utc;
+	const int hours = static_cast<int>(ahead_s / 3600);
+	if (hours < 1) {
+		return m_feed->station().isEmpty() && !m_feed->has_geocode()
+		               ? tr("Choose a place first: press Find... and type a town.")
+		               : tr("No forecast yet.");
+	}
+	if (hours < 3 * 24 - 1) {
+		return tr("No grilling window in the next %1 h.").arg(hours);
+	}
+	return tr("No grilling window in the next three days.");
 }
 
 /*

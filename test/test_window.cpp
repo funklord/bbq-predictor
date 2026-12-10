@@ -81,6 +81,7 @@ private slots:
 	void the_tray_does_not_call_a_future_stamp_fresh();
 	void a_label_is_not_stored_as_a_station_id();
 	void a_place_found_becomes_the_place_watched();
+	void no_window_is_claimed_only_as_far_as_the_forecast_goes();
 
 	/*
 	 * The scrim's bound, which the widget's whole clamp rests on
@@ -279,6 +280,51 @@ void test_window::a_place_found_becomes_the_place_watched() {
 	QCOMPARE(window.feed()->station(), QStringLiteral("ITESTSTHLM"));
 	QVERIFY(window.m_last_error.contains(QLatin1String("Kiruna")));
 	QCOMPARE(bbq_settings::derived_geocode(), QStringLiteral("59.3300,18.0600"));
+
+	bbq_settings::set_station(QString());
+}
+
+/* Nothing fetched read "No grilling window in the next three days". */
+void test_window::no_window_is_claimed_only_as_far_as_the_forecast_goes() {
+	bbq_settings::set_station(QString());
+
+	QTemporaryDir directory;
+	bbq_main_window window;
+	QVERIFY(window.feed()->open_history(
+	        directory.filePath(QStringLiteral("h.sqlite"))));
+	const auto says = [&window]() {
+		window.refresh_status();
+		return window.verdict();
+	};
+
+	/* No place: what to do, and no failure, since nothing was tried. */
+	window.feed()->refresh();
+	QVERIFY2(says().contains(QLatin1String("Find...")), qPrintable(says()));
+	QCOMPARE(window.m_last_error, QString());
+	emit window.feed()->band_failed(QStringLiteral("place_search"), QStringLiteral("offline"));
+	QVERIFY(window.m_last_error.contains(QLatin1String("offline")));
+
+	window.watch_station(QStringLiteral("ITESTVERDICT"));
+	QCOMPARE(says(), QStringLiteral("No forecast yet."));
+
+	/* Freezing, so that there is no window in either. */
+	const auto cold = [&window](int hours) {
+		const qint64 begins = QDateTime::currentSecsSinceEpoch() - 3600;
+		bbq_series band = bandful(bbq_band::hourly, begins, hours + 1);
+		std::vector<bbq_sample> samples = band.samples();
+		for (bbq_sample &one : samples) {
+			one.temperature = -5.0;
+		}
+		band.set_samples(std::move(samples));
+		window.feed()->m_composite.set_series(band);
+	};
+	cold(8);
+	const QString short_one = says();
+	QVERIFY2(short_one.startsWith(QLatin1String("No grilling window in the next ")) &&
+	                 short_one.endsWith(QLatin1String(" h.")),
+	         qPrintable(short_one));
+	cold(5 * 24);
+	QCOMPARE(says(), QStringLiteral("No grilling window in the next three days."));
 
 	bbq_settings::set_station(QString());
 }

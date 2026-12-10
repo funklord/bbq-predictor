@@ -3653,6 +3653,16 @@ next three days" is a useful answer**, and inventing a mediocre one to
 fill the space would be the same failure as a graph that draws through
 missing data.
 
+#### 7.5.1 And only as far as the forecast goes
+
+Seen on a fresh install, 2026-12-10: with nothing fetched the line said
+"No grilling window in the next three days" over "No forecast data yet".
+No windows and no forecast gave the same empty list. The line now counts
+from the last hour any band covers: three days where they are covered,
+"in the next 7 h" where only the nowcast came, "No forecast yet" where
+nothing did. With no place chosen it says to press Find, in place of an
+error about a station and a geocode that nobody had been asked for.
+
 ## 8. Licence
 
 **There is none, and that is not an oversight.** A licence is the

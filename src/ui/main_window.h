@@ -124,6 +124,9 @@ public:
 	/* What the window says above the graph, for the tray to echo. */
 	QString verdict() const;
 
+	/* What to say where no window is worth offering. */
+	QString no_window_text(qint64 now_utc) const;
+
 	/*
 	 * Set the curve and keep the drop-down agreeing with it.
 	 *

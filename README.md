@@ -119,14 +119,18 @@ Settings live in `~/.config/bbq-predictor/bbq-predictor.ini`; the
 history is a separate SQLite file under
 `~/.local/share/bbq-predictor/`, because one is a preference you edit
 and the other is measurement. The one
-setting it cannot work without is the station:
+thing it needs is a place: press **Find...**, type a town, and it watches
+the nearest weather station that answers. On a phone that may use its
+location, the first start does that by itself.
+
+The choice is the `station` setting, and an id from Weather Underground's
+map can be typed into the Station field or the file instead:
 
     [General]
     station=ISTOCK822
 
-It can also be typed into the Station field in the window, which writes
-it there. Find a station id on Weather Underground's map, or leave it
-empty and set `geocode_override=59.33,18.07` to run on forecasts alone.
+Leave it empty and set `geocode_override=59.33,18.07` to run on forecasts
+alone.
 
 To read your own publisher instead of vibes.se, name it and its key:
 
