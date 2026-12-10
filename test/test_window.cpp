@@ -80,6 +80,7 @@ private slots:
 	void a_fix_is_answered_exactly_once();
 	void the_tray_does_not_call_a_future_stamp_fresh();
 	void a_label_is_not_stored_as_a_station_id();
+	void a_place_found_becomes_the_place_watched();
 
 	/*
 	 * The scrim's bound, which the widget's whole clamp rests on
@@ -194,6 +195,92 @@ void test_window::a_label_is_not_stored_as_a_station_id() {
 	window.watch_station(label);
 
 	QCOMPARE(bbq_settings::station(), near.id);
+}
+
+/*
+ * Find moved the forecast to the place named and left the thermometer where
+ * it was, and saved neither (sec 14.2.2).
+ */
+void test_window::a_place_found_becomes_the_place_watched() {
+	bbq_settings::set_station(QString());
+
+	QTemporaryDir directory;
+	bbq_main_window window;
+	QVERIFY(window.feed()->open_history(
+	        directory.filePath(QStringLiteral("h.sqlite"))));
+
+	const auto remember = [&window](const char *id, double latitude, double longitude,
+	                                double distance_km) {
+		bbq_station one;
+		one.id = QString::fromLatin1(id);
+		one.latitude = latitude;
+		one.longitude = longitude;
+		one.distance_km = distance_km;
+		return window.feed()->history().remember_station(one);
+	};
+	/* The first is nearest to somewhere else, and says the least distance. */
+	QVERIFY(remember("ITESTSTHLM", 59.33, 18.06, 0.1));
+	QVERIFY(remember("ITESTLUNDFAR", 55.75, 13.25, 6.0));
+	QVERIFY(remember("ITESTLUND", 55.71, 13.20, 1.4));
+
+	/* Nothing is watched, and the box does not say otherwise. */
+	window.refresh_station_list();
+	QCOMPARE(window.m_station_box->currentText(), QString());
+
+	const auto go_to = [&window](double latitude, double longitude, const char *name) {
+		window.m_place = bbq_main_window::wanted_place{latitude, longitude,
+		                                               QString::fromLatin1(name)};
+		emit window.feed()->settled();
+	};
+	go_to(55.70, 13.19, "Lund");
+	QCOMPARE(window.feed()->station(), QStringLiteral("ITESTLUND"));
+	QCOMPARE(bbq_settings::station(), QStringLiteral("ITESTLUND"));
+	QCOMPARE(bbq_settings::derived_geocode(), QStringLiteral("55.7100,13.2000"));
+	QVERIFY(window.feed()->has_geocode());
+	QVERIFY(window.m_station_box->currentText().startsWith(QLatin1String("ITESTLUND ")));
+
+	/* The nearest gives nothing while the forecast arrives: the next. */
+	const auto arrives = [&window](bbq_band band) {
+		window.feed()->m_composite.set_series(
+		        bandful(band, QDateTime::currentSecsSinceEpoch(), 6));
+	};
+	emit window.feed()->settled();
+	QCOMPARE(window.feed()->station(), QStringLiteral("ITESTLUND")); /* no network */
+	arrives(bbq_band::hourly);
+	emit window.feed()->settled();
+	QCOMPARE(window.feed()->station(), QStringLiteral("ITESTLUNDFAR"));
+
+	/* That one is quiet too, and there is no other. */
+	arrives(bbq_band::hourly);
+	emit window.feed()->settled();
+	QCOMPARE(window.feed()->station(), QStringLiteral("ITESTLUND"));
+	arrives(bbq_band::hourly);
+	emit window.feed()->settled();
+	QCOMPARE(window.feed()->station(), QStringLiteral("ITESTLUND"));
+
+	/* One that answers is kept, whatever it does later. */
+	go_to(55.75, 13.25, "Sodra Sandby");
+	QCOMPARE(window.feed()->station(), QStringLiteral("ITESTLUNDFAR"));
+	arrives(bbq_band::hourly);
+	arrives(bbq_band::current);
+	emit window.feed()->settled();
+	window.feed()->m_composite.set_series(bbq_series(bbq_band::current, QString()));
+	emit window.feed()->settled();
+	QCOMPARE(window.feed()->station(), QStringLiteral("ITESTLUNDFAR"));
+
+	/* Once: a later round does not bring somebody back. */
+	window.watch_station(QStringLiteral("ITESTSTHLM"));
+	emit window.feed()->settled();
+	QCOMPARE(window.feed()->station(), QStringLiteral("ITESTSTHLM"));
+	QCOMPARE(bbq_settings::derived_geocode(), QStringLiteral("59.3300,18.0600"));
+
+	/* No station there: the one watched stays, and so does its forecast. */
+	go_to(67.86, 20.23, "Kiruna");
+	QCOMPARE(window.feed()->station(), QStringLiteral("ITESTSTHLM"));
+	QVERIFY(window.m_last_error.contains(QLatin1String("Kiruna")));
+	QCOMPARE(bbq_settings::derived_geocode(), QStringLiteral("59.3300,18.0600"));
+
+	bbq_settings::set_station(QString());
 }
 
 void test_window::changing_station_clears_the_old_curves() {

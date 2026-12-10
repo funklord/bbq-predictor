@@ -137,6 +137,13 @@ const int backfill_short_s = 3 * 3600;
 const double discovery_move_km = 1.0;
 
 /*
+ * How far a station may be from a place somebody named and still be that
+ * place's (sec 14.2.2). Past it the station is in another town, and one
+ * known from an earlier search always is.
+ */
+const double station_reach_km = 20.0;
+
+/*
  * And discovery runs on the calendar as well, however still the reader
  * has been (sec 16.20).
  *
@@ -1211,6 +1218,34 @@ bool bbq_wu_feed::discover_stations_if_moved(double latitude,
 
 	discover_stations_at(latitude, longitude);
 	return true;
+}
+
+std::vector<bbq_station> bbq_wu_feed::stations_near(double latitude,
+                                                     double longitude) const {
+	std::vector<std::pair<double, bbq_station>> near;
+
+	for (const bbq_station &one : stations()) {
+		/* Remembered from a setting, never discovered. */
+		if (one.latitude == 0.0 && one.longitude == 0.0) {
+			continue;
+		}
+
+		const double km = km_between(latitude, longitude, one.latitude, one.longitude);
+		if (km <= station_reach_km) {
+			near.emplace_back(km, one);
+		}
+	}
+
+	std::stable_sort(near.begin(), near.end(),
+	                 [](const auto &left, const auto &right) {
+		return left.first < right.first;
+	});
+
+	std::vector<bbq_station> sorted;
+	for (const auto &one : near) {
+		sorted.push_back(one.second);
+	}
+	return sorted;
 }
 
 void bbq_wu_feed::search_places(const QString &query) {

@@ -11,8 +11,10 @@
 #include "graph/interpolate.h"
 #include "ui/layout.h"
 #include "model/grill.h"
+#include "store/history.h"
 
 #include <QTimeZone>
+#include <optional>
 #include <vector>
 
 class QCheckBox;
@@ -257,6 +259,30 @@ private:
 	void refresh_station_list();
 	bbq_locator *m_locator = nullptr;
 	void watch_station(const QString &id);
+
+	/*
+	 * A place waiting for the stations near it (sec 14.2.2): one named in
+	 * Find, or the device's own when nothing is watched yet. settle_place
+	 * goes there once discovery has answered or failed.
+	 */
+	struct wanted_place {
+		double latitude;
+		double longitude;
+		QString name; /* empty for the device's own position */
+	};
+	std::optional<wanted_place> m_place;
+	void settle_place();
+
+	/*
+	 * The stations to try there, nearest first, and which is being tried.
+	 * Discovery lists stations that went quiet long ago and nothing in its
+	 * answer says which (sec 14.1), so one is known by its giving nothing
+	 * while the forecast arrived. Emptied by the first that answers.
+	 */
+	std::vector<bbq_station> m_candidates;
+	size_t m_candidate = 0;
+	void try_candidate(size_t index);
+	void judge_candidate();
 	QComboBox *m_theme_box = nullptr;
 
 	/* What was last applied: the choice, and what it came to. */

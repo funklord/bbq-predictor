@@ -6509,9 +6509,7 @@ install where the id came from a setting or the command line.
 first match. Searching for Gothenburg returns Gothenburg and then
 Shlisselburg, in Russia, so a program that silently took the first
 would send somebody four hundred miles east for a typo they did not
-make. The chosen coordinate is pinned, because the reader named it: an
-unpinned one is replaced by the next coordinate derived from the
-station, and the search would appear to do nothing.
+make. What happens to the chosen place is sec 14.2.2.
 
 The list is rebuilt wholesale on every change rather than patched. It
 is short, it changes only when discovery runs or a pin is toggled, and
@@ -6540,7 +6538,41 @@ would work until a station id contains one, and this is a project that
 has already been bitten by a format assumption holding until it did
 not (sec 11.4).
 
+#### 14.2.2 A place chosen is the place watched
+
+Until 2026-12-10 the chosen coordinate was pinned and the station left
+alone. Found on a phone with a fresh install: after choosing Lund the
+graph stayed empty until the next heartbeat, the line went on saying "no
+station pinned and no geocode set", the box showed ILUND86 although
+nothing was watched, and a restart forgot it all. With a station already
+watched it was worse: Lund's forecast was drawn, archived and scored
+against Stockholm's thermometer, the two places on one axis of sec 2.6.7.
+
+**So the nearest station to the place is watched**, saved like any other
+choice, with the forecast at its own position. Within 20 km: further is
+another town. With none that near, a station already watched stays and the
+line says so; with nothing watched the forecast alone is shown, for that
+run only.
+
+**A quiet one is passed over.** The nearest to central Stockholm had
+reported nothing for two days, and discovery's answer cannot say so (sec
+14.1). A station that gives no reading while the forecast arrived is
+quiet, and the next is tried, four in all; if none answers, the nearest
+is kept. A station somebody picks is never moved from.
+
+A listed station's position is now used at once rather than learned from
+its first reading, so a quiet one that is chosen still gets a forecast.
+
+Rejected: only listing the stations near the place and leaving the choice
+to the reader. The search would appear to do nothing, which is what the
+pinned coordinate was for, and the old station is one tap away.
+
 ### 14.3 The device's position is for discovery, and nothing else
+
+**Except where nothing is watched** (2026-12-10): there is then no
+forecast for it to move, and the nearest station that answers is watched
+as if its town had been named (sec 14.2.2). A first run that is allowed
+the position needs nothing typed.
 
 A fix answers "which stations are near ME". It does NOT move the
 forecast: somebody watching a station in Stockholm while standing in

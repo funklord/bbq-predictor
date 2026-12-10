@@ -79,6 +79,12 @@ QString bbq_smoothing_name(int seconds) {
 	return QObject::tr("%1 min").arg(seconds / 60);
 }
 
+/*
+ * How many stations near a place are asked before the nearest is taken
+ * although it is quiet (sec 14.2.2). Each costs a round of requests.
+ */
+const size_t stations_tried = 4;
+
 } // namespace
 
 bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
@@ -693,8 +699,21 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 		 * nearby, and asking again spends a request on a scraped key to
 		 * be told what the archive already holds.
 		 */
-		m_feed->discover_stations_if_moved(latitude, longitude);
+		const bool asked = m_feed->discover_stations_if_moved(latitude, longitude);
+
+		/*
+		 * Nothing watched, so there is no forecast for it to move: the
+		 * nearest station is what a first run is for (sec 14.2.2).
+		 */
+		if (m_feed->station().isEmpty() && !m_feed->has_geocode()) {
+			m_place = wanted_place{latitude, longitude, QString()};
+			if (!asked) {
+				settle_place();
+			}
+		}
 	});
+
+	connect(m_feed, &bbq_wu_feed::settled, this, &bbq_main_window::settle_place);
 
 	connect(m_locator, &bbq_locator::unavailable, this,
 	        [this](const QString &reason) {
@@ -755,14 +774,9 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 			return;
 		}
 
-		/*
-		 * Pinned, because the reader named it. An unpinned coordinate
-		 * would be replaced by the next one derived from the station
-		 * and the search would appear to do nothing.
-		 */
-		m_feed->set_geocode(places.at(index).latitude,
-		                    places.at(index).longitude, true);
-		m_feed->discover_stations();
+		const bbq_wu_place &place = places.at(index);
+		m_place = wanted_place{place.latitude, place.longitude, picked};
+		m_feed->discover_stations_at(place.latitude, place.longitude);
 	});
 
 	/*
@@ -1829,6 +1843,98 @@ void bbq_main_window::toggle_visibility() {
 	activateWindow();
 }
 
+/*
+ * ONE PLACE, NOT TWO (sec 14.2.2). The forecast used to move to the place
+ * named while the thermometer stayed with the station watched before, and
+ * the one was then scored against the other. Nothing was saved either.
+ */
+void bbq_main_window::settle_place() {
+	if (!m_place.has_value()) {
+		judge_candidate();
+		return;
+	}
+
+	const wanted_place place = *m_place;
+	m_place.reset();
+
+	m_candidates = m_feed->stations_near(place.latitude, place.longitude);
+	if (m_candidates.size() > stations_tried) {
+		m_candidates.resize(stations_tried);
+	}
+	if (!m_candidates.empty()) {
+		try_candidate(0);
+		return;
+	}
+
+	if (place.name.isEmpty()) {
+		return;
+	}
+
+	if (m_feed->station().isEmpty()) {
+		/* A forecast with no thermometer, for as long as the program
+		 * runs, is better than neither. */
+		m_last_error.clear();
+		m_feed->set_geocode(place.latitude, place.longitude, false);
+		m_feed->refresh();
+	} else {
+		m_last_error = tr("no station near %1").arg(place.name);
+	}
+	refresh_status();
+}
+
+void bbq_main_window::try_candidate(size_t index) {
+	m_candidate = index;
+	const bbq_station &one = m_candidates.at(index);
+	if (one.id == m_feed->station()) {
+		judge_candidate();
+		return;
+	}
+
+	/* Not pinned, or watch_station would keep the forecast wherever
+	 * --geocode or the configuration had put it. */
+	m_feed->set_geocode(one.latitude, one.longitude, false);
+	watch_station(one.id);
+}
+
+void bbq_main_window::judge_candidate() {
+	if (m_candidates.empty()) {
+		return;
+	}
+
+	/* Somebody has chosen for themselves meanwhile. */
+	if (m_candidates.at(m_candidate).id != m_feed->station()) {
+		m_candidates.clear();
+		return;
+	}
+
+	const auto arrived = [this](bbq_band band) {
+		const bbq_series *series = m_feed->composite().band(band);
+		return series != nullptr && !series->is_empty();
+	};
+	if (arrived(bbq_band::observed) || arrived(bbq_band::current)) {
+		m_candidates.clear();
+		return;
+	}
+	/* Nothing from anybody is the network, and says nothing of the
+	 * station. The next round is asked the same. */
+	if (!arrived(bbq_band::nowcast) && !arrived(bbq_band::hourly)) {
+		return;
+	}
+
+	if (m_candidate + 1 < m_candidates.size()) {
+		try_candidate(m_candidate + 1);
+		return;
+	}
+
+	/* None answers, so the nearest, whose forecast is the best of them. */
+	const bbq_station nearest = m_candidates.front();
+	m_candidates.clear();
+	if (nearest.id != m_feed->station()) {
+		m_feed->set_geocode(nearest.latitude, nearest.longitude, false);
+		watch_station(nearest.id);
+	}
+}
+
 void bbq_main_window::watch_station(const QString &id) {
 	QString wanted = id.trimmed();
 
@@ -1883,6 +1989,21 @@ void bbq_main_window::watch_station(const QString &id) {
 	m_last_error.clear();
 
 	m_feed->set_station(wanted);
+
+	/*
+	 * Its own position, where discovery gave one, rather than waiting for
+	 * its first reading to say: a station that has gone quiet never does,
+	 * and the place would have no forecast either.
+	 */
+	if (!m_feed->has_geocode()) {
+		for (const bbq_station &one : m_feed->stations()) {
+			if (one.id == wanted && (one.latitude != 0.0 || one.longitude != 0.0)) {
+				m_feed->set_geocode(one.latitude, one.longitude, false);
+				bbq_settings::set_derived_geocode(one.latitude, one.longitude);
+				break;
+			}
+		}
+	}
 
 	/*
 	 * PUSH THE EMPTIED COMPOSITE, or none of the above is visible
@@ -2021,6 +2142,14 @@ void bbq_main_window::refresh_station_list() {
 		if (one.id == watched) {
 			m_station_box->setCurrentIndex(m_station_box->count() - 1);
 			watched_listed = true;
+		}
+	}
+
+	/* Nothing watched, so none is shown as though it were. */
+	if (watched.isEmpty()) {
+		m_station_box->setCurrentIndex(-1);
+		if (!known.empty()) {
+			m_station_box->lineEdit()->setPlaceholderText(tr("choose a station"));
 		}
 	}
 

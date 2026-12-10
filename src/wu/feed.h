@@ -237,6 +237,13 @@ public:
 	double moved_since_discovery(double latitude, double longitude) const;
 	void search_places(const QString &query);
 
+	/*
+	 * The known stations within station_reach_km of a place, nearest
+	 * first. Measured here: a station's distance_km is from wherever it
+	 * was last discovered.
+	 */
+	std::vector<bbq_station> stations_near(double latitude, double longitude) const;
+
 	std::vector<bbq_station> stations() const { return m_history.stations(); }
 
 	void start_auto_refresh();
