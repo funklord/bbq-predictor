@@ -36,10 +36,17 @@ public:
 	bbq_text_canvas picture() { return draw(cols, rows, cell); }
 };
 
-/* An hourly band about now, a day each way, its samples made by `fill`. */
+/*
+ * An hourly band about now, a day each way, its samples made by `fill`.
+ *
+ * Counted from ten minutes ago and not from the hour. On the hour's own
+ * samples, half past is midway between two, and which is the nearest then
+ * depends on how wide a column is: the two graphs named different ones,
+ * for some ten minutes of every hour.
+ */
 bbq_composite about_now(const std::function<void(int, bbq_sample &)> &fill,
                         const std::function<bool(int)> &missing = [](int) { return false; }) {
-	const qint64 hour = QDateTime::currentSecsSinceEpoch() / 3600 * 3600;
+	const qint64 hour = QDateTime::currentSecsSinceEpoch() - 600;
 	std::vector<bbq_sample> samples;
 	for (int h = -24; h < 48; ++h) {
 		if (missing(h)) {

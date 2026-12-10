@@ -34,6 +34,8 @@ bbq_composite mild_day() {
 Qtty::CellBuffer drawn(bbq_terminal_graph &graph, QVector<Qtty::CellImage> *pictures) {
 	const QSize cells(80, 24);
 	graph.set_composite(mild_day());
+	/* Held, or a second passing between two drawings moves a dot. */
+	graph.set_view(QDateTime::currentSecsSinceEpoch() - 3 * 3600, 24 * 3600);
 	graph.setAttribute(Qt::WA_DontShowOnScreen);
 	graph.resize(Qtty::GridMetrics::cells(cells.width(), cells.height()));
 	graph.show();
