@@ -44,6 +44,7 @@ private slots:
 	void bias_can_be_zero_while_the_forecast_is_useless();
 	void a_forecast_another_process_scored_is_not_scored_again();
 	void a_forecast_between_two_readings_is_scored_once_by_the_nearer();
+	void a_moment_its_reading_may_already_have_is_not_queued();
 	void an_unverifiable_forecast_is_given_up_on();
 	void the_database_file_alone_carries_the_archive();
 	void rain_is_still_scored_through_a_dry_spell();
@@ -357,6 +358,19 @@ void test_history::a_forecast_between_two_readings_is_scored_once_by_the_nearer(
 	        station, bbq_band::hourly, QStringLiteral("temperature"), bbq_lead_bucket::hour);
 	QCOMPARE(hour.count, 1);
 	QCOMPARE(hour.bias, -2.0);
+}
+
+void test_history::a_moment_its_reading_may_already_have_is_not_queued() {
+	QTemporaryDir directory;
+	bbq_history store;
+	QVERIFY(store.open(directory.filePath(QStringLiteral("h.sqlite"))));
+	const QString station = QStringLiteral("ITEST1");
+	const qint64 valid = 1003600;
+
+	const bbq_series one = forecast_of(bbq_band::hourly, valid, 1, 15.0);
+	QCOMPARE(store.record_forecast(station, one, valid), 0);
+	QCOMPARE(store.record_forecast(station, one, valid - 150), 0);
+	QCOMPARE(store.record_forecast(station, one, valid - 151), 1);
 }
 
 void test_history::an_unverifiable_forecast_is_given_up_on() {

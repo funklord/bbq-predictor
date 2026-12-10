@@ -1006,8 +1006,15 @@ int bbq_history::record_forecast(const QString &station,
 	int stored = 0;
 	for (const bbq_sample &sample : series.samples()) {
 		const qint64 lead = sample.start_utc - issued_utc;
-		if (lead <= 0) {
-			/* Already happened when it was fetched; nothing to predict. */
+		if (lead <= match_within_s) {
+			/*
+			 * Already happened when it was fetched, or so near that the
+			 * reading which scores it may be in already: nothing to
+			 * predict. The second half also keeps a forecast scored a
+			 * minute early from being queued and scored again by another
+			 * process's fetch in that minute (sec 12.21). It is in the
+			 * queue from an earlier fetch, where the bucket has one.
+			 */
 			continue;
 		}
 

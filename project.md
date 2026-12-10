@@ -6193,6 +6193,11 @@ archive has its readings for, 3 in 960 have two, and none of the three
 other stations' 397. Such a forecast was scored by both. The nearest
 reading scores it now, and the other finds it gone.
 
+**And a forecast is not queued inside that window**: scored up to 150
+seconds early, it was no longer in the queue, and the other process's
+fetch in those seconds put it back to be scored again. A moment that
+near can have its reading already, so there is nothing left to predict.
+
 **The epoch is not moved** (sec 16.120). What is stored is the same
 quantity by the same rule, with some forecasts weighted twice in the past,
 by two readings minutes apart; a bump would empty the record to remove a
