@@ -492,6 +492,30 @@ $(ANDROID_BUILD_DIR)/Makefile: android-check $(ANDROID_KIT_SOURCE) bbq-predictor
 	        BBQ_VERSION=$(VERSION) BBQ_VERSION_CODE=$(ANDROID_VERSION_CODE) \
 	        BBQ_TARGET_API=$(ANDROID_TARGET_API)
 
+# The Qt plugins the package carries (project.md sec 11.16), named because
+# androiddeployqt otherwise takes every plugin in the kit that a linked
+# module may load, and each brings what IT links: the reader of PDF as an
+# image brought QtPdf, a virtual keyboard QtQuick and QML, a generic
+# plugin Qt's Insight tracker. Every start loads the lot, the
+# quarter-hourly fetch's included.
+#
+# One missing here fails at run time and not at build time, the platform
+# plugin aside: no SQLite, no archive; no OpenSSL backend, no network.
+ANDROID_QT_PLUGINS = \
+        platforms/libplugins_platforms_qtforandroid \
+        position/libplugins_position_qtposition_android \
+        sqldrivers/libplugins_sqldrivers_qsqlite \
+        tls/libplugins_tls_qopensslbackend \
+        tls/libplugins_tls_qcertonlybackend \
+        networkinformation/libplugins_networkinformation_qandroidnetworkinformation \
+        styles/libplugins_styles_qandroidstyle
+
+define bbq_android_plugins
+	@python3 tool/android_plugins.py \
+	        $(ANDROID_BUILD_DIR)/android-$(TARGET)-deployment-settings.json \
+	        $(ANDROID_ABI) $(ANDROID_QT_PLUGINS)
+endef
+
 # Named for what it holds, because Gradle's own name for it says nothing
 # about which app, which version or which ABI you are looking at.
 # Qt's generated `apk` target is two steps: build-and-install, then
@@ -541,6 +565,7 @@ android: android-fresh $(ANDROID_BUILD_DIR)/Makefile
 	@test -n "$(ANDROID_BUILD_DIR)" || { echo "ANDROID_BUILD_DIR is empty" >&2; exit 1; }
 	rm -rf $(ANDROID_BUILD_DIR)/android-build/libs
 	$(MAKE) -C $(ANDROID_BUILD_DIR) apk_install_target
+	$(bbq_android_plugins)
 	$(ANDROID_DEPLOY_QT) \
 	        --input $(ANDROID_BUILD_DIR)/android-$(TARGET)-deployment-settings.json \
 	        --output $(ANDROID_BUILD_DIR)/android-build \
@@ -562,6 +587,7 @@ android-aab: $(ANDROID_BUILD_DIR)/Makefile
 		echo "android-aab:   versionCode it HAS taken cannot be reused." >&2; \
 		exit 1; \
 	fi
+	$(bbq_android_plugins)
 	$(MAKE) -C $(ANDROID_BUILD_DIR) aab
 
 # --- the suite ---------------------------------------------------------

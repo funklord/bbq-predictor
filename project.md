@@ -4987,6 +4987,36 @@ rule an hour earlier. The other was to bound the first run with
 `ulimit -u`, set above the account's thread count, which was about
 3,200 that day.
 
+### 11.16 Only the Qt plugins this program uses
+
+Seen 2026-12-10 in a phone's log while chasing sec 17.9: every start of
+the app, the quarter-hourly fetch's included, loaded QtQuick, QML, 3D
+utilities, PDF, Lottie, the virtual keyboard, SerialPort and Qt's Insight
+tracker. Nothing here uses any of them. androiddeployqt packages every
+plugin in the kit that a linked module may load, and each brings what it
+links: the PDF image reader brings QtPdf, the virtual keyboard QtQuick
+and QML, the NMEA position source SerialPort.
+
+It also reads a list, `android-deploy-plugins`, which CMake projects get
+and qmake has no variable for. `tool/android_plugins.py` writes it into
+the settings qmake makes, from `ANDROID_QT_PLUGINS` in the Makefile, and
+refuses one the kit lacks, which androiddeployqt passes over.
+
+    x86_64 debug APK      before           after
+    the file              29,116,787       17,890,801
+    libraries in it       67               17
+
+**Smaller, and not measurably faster.** From the job's start to the fetch
+on a hull phone (API 34), twelve runs each, taken alternately: 0.46 s at
+the median before, 0.55 s and 0.43 s after, on a busy machine. The
+tracker never ran, since nothing configured it, and is gone anyway.
+
+**A missing plugin shows at run time, so the package was run**: the graph
+drawn, the archive written, five fetches with the app killed, and
+`files/run-probe` reaching its HTTPS hosts through OpenSSL 3.5.7. An
+image format other than PNG, an SVG icon or a hardware GPS over serial
+would want its plugin added to the list.
+
 ## 12. The history is permanent, the forecasts are not
 
 Everything before this section was an applet with no memory. Each refresh
