@@ -16,6 +16,9 @@
 
 #include "cli/options.h"
 #include "ui/accessibility.h"
+#ifdef BBQ_PORTAL
+#include "ui/desktop_portal.h"
+#endif
 #include "ui/main_window.h"
 #include "ui/tray_icon.h"
 #include "ui/widget_picture.h"
@@ -1147,7 +1150,24 @@ int main(int argc, char *argv[]) {
 	}
 #endif
 
+#ifdef BBQ_PORTAL
+	/*
+	 * Before the window, which states its palette as it is made. Not in a
+	 * terminal, whose own ground is the answer there.
+	 */
+	std::unique_ptr<bbq_desktop_portal> portal;
+	if (!in_terminal) {
+		portal = std::make_unique<bbq_desktop_portal>();
+	}
+#endif
+
 	bbq_main_window window(nullptr, graph);
+#ifdef BBQ_PORTAL
+	if (portal) {
+		QObject::connect(portal.get(), &bbq_desktop_portal::scheme_changed, &window,
+		                 &bbq_main_window::follow_scheme);
+	}
+#endif
 	bbq_tray_icon tray;
 
 	QObject::connect(&tray, &bbq_tray_icon::toggle_requested,

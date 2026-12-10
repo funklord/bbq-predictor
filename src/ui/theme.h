@@ -52,6 +52,13 @@ Qt::ColorScheme bbq_theme_scheme(bbq_theme theme);
 void bbq_theme_set_terminal_scheme(Qt::ColorScheme scheme);
 
 /*
+ * What the desktop portal said (ui/desktop_portal.h), asked after the
+ * platform's own hint and before the files. Unknown where it was not
+ * asked or has no preference.
+ */
+void bbq_theme_set_portal_scheme(Qt::ColorScheme scheme);
+
+/*
  * The colour-scheme files the desktops here write, most authoritative
  * first. Separate from the parser below so a test can supply its own.
  *

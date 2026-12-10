@@ -135,6 +135,15 @@ HEADERS += \
 	src/ui/main_window.h \
 	src/ui/tray_icon.h
 
+# --- the desktop portal (project.md sec 3.8.4) -----------------------------
+# Whether the desktop is dark, where Qt cannot say. Android has no portal.
+!android {
+	DEFINES += BBQ_PORTAL
+	QT += dbus
+	SOURCES += src/ui/desktop_portal.cpp
+	HEADERS += src/ui/desktop_portal.h
+}
+
 # --- the terminal view (project.md sec 4.4) --------------------------------
 # qtty, vendored and built by the Makefile, which passes the library in;
 # without one -- TUI=no, or qmake run by hand -- --tui says so. Never on
@@ -146,7 +155,6 @@ HEADERS += \
 	HEADERS += src/tui/terminal.h
 	LIBS += $$BBQ_QTTY_LIB
 	PRE_TARGETDEPS += $$BBQ_QTTY_LIB
-	QT += dbus
 }
 
 # At the end, after every INCLUDEPATH. Built from build/, qmake looks for a

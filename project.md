@@ -1647,13 +1647,27 @@ working code to no observable effect. And "follow the desktop's darkness,
 never its hue" is already this project's rule: the measured WU colours do
 not follow the desktop, which `theme.h` records.
 
-**Tier 2 is not implemented, and that is the one open question.** The
-portal tier would need `Qt6::DBus`, which this program does not link,
-and it abstains on this machine anyway -- there is no
-`org.freedesktop.portal.Desktop` service file. So it costs a module
-dependency for an answer only another desktop would give, on a platform
-Android does not have at all. Following the shared rule says implement
-it; the dependency says ask. Recorded rather than decided.
+**Tier 2, the portal, is asked since 2026-12-10** (`desktop_portal.cpp`).
+It was left out because it needed `Qt6::DBus`, "the dependency says ask";
+the terminal view brought that in with qtty (sec 4.4), and the rule itself
+says to implement it. It is asked after Qt's hint and before the files,
+and its change signal is followed (sec 10.4.1). It answers on a desktop
+Qt is not integrated with, such as sway or Xfce; on this machine nothing
+serves it, and the files still answer.
+
+**Never waited for.** A portal is started by being asked, and D-Bus waits
+25 seconds, so the question is asynchronous: the window opens on what is
+known and changes when told. No bus is asked where none is named.
+
+**Not through qtkit**, where the same question lives and is tested. It is
+asked synchronously there, and qtkit's `theme.cpp` and `flow_layout.cpp`
+have the names of two files here: qmake writes objects into one flat
+directory, so each pair was one object and neither linked. Taking qtkit
+whole, in place of those two files, is the move that would make sense,
+and is a harmonizing one.
+
+Checked with the program and a portal played on a bus of its own, with no
+desktop file to fall back on: 1 gives the dark plot, 2 and 0 the light.
 
 **Why any of this matters more here than in a plain widget
 application**: Qt's own widgets follow the palette and look consistent
@@ -3010,7 +3024,7 @@ mouse.
 **Seen** in tmux at 80 by 24 and up, in kitty 0.41 with dark and light
 grounds, and in xterm as a VT340 for sixel, on live data from vibes.se.
 In sixel's palette the rain chance is grey rather than blue. Not seen:
-iTerm2, or a terminal of sixteen colours.
+iTerm2. In the Linux console's sixteen colours it reads well too.
 
 ### 4.4.1 What the terminal's own ground decides
 
@@ -3831,9 +3845,9 @@ anything.
   design. Built: the publisher, the daemon and the client's server
   path are secs 15.12 to 15.16. The publisher's public key is built in
   since 2026-11-24 (sec 15.12.7)
-- **Whether to implement the portal tier of the dark-desktop rule**,
-  which needs `Qt6::DBus` for an answer that abstains on this machine
-  and does not exist on Android (sec 3.8.4)
+- ~~**Whether to implement the portal tier of the dark-desktop
+  rule**~~, which waited on a `Qt6::DBus` dependency. Implemented
+  2026-12-10, since the terminal view has it anyway (sec 3.8.4)
 - ~~**Whether the Pin control should offer a per-station pin**
   (sec 12.18.1).~~ It does, since sec 12.18.2: "Pin others..." opens a
   checkable list of the known stations

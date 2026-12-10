@@ -18,7 +18,7 @@ exclude = ["build-*", "qtty/example", "qtty/spike", "qtty/test", "qtty/tool"]
 # Makefile turn it on: qtty's sources are compiled straight in, so its
 # headers are on the path and its version is the one its qmake passes.
 include-dirs = ["qtty/include"]
-defines = ["BBQ_TUI", 'QTTY_VERSION_STRING="$file(qtty/VERSION)"']
+defines = ["BBQ_TUI", "BBQ_PORTAL", 'QTTY_VERSION_STRING="$file(qtty/VERSION)"']
 
 # The version, in the header src/main.cpp and src/publish/main.cpp include,
 # as qmake writes it into its own build directory (project.md sec 5.4).

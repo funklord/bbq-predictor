@@ -13,7 +13,7 @@
 TEMPLATE = subdirs
 SUBDIRS = interpolate model reader providers layout client feed history correction view seed \
           window cli server serve serve_loop publish wire server_client feed_server \
-          publisher demand text_graph terminal
+          publisher demand text_graph terminal portal
 
 interpolate.file = test_interpolate.pro
 model.file = test_model.pro
@@ -39,12 +39,13 @@ publisher.file = test_publisher.pro
 demand.file = test_demand.pro
 text_graph.file = test_text_graph.pro
 terminal.file = test_terminal.pro
+portal.file = test_portal.pro
 
 # SERVER_ONLY=1 (project.md sec 15.15): the window's tests need the
 # window, which an older Qt does not build, and test_seed drives the
 # applet, which a server-only build does not make.
 !isEmpty(BBQ_SERVER_ONLY) {
-	SUBDIRS -= view window seed text_graph
+	SUBDIRS -= view window seed text_graph portal
 }
 
 # The terminal view's, where the program has one (TUI=no, SERVER_ONLY=1).
