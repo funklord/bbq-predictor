@@ -61,7 +61,13 @@ class bbq_main_window : public QWidget {
 	Q_OBJECT
 
 public:
-	explicit bbq_main_window(QWidget *parent = nullptr);
+	/*
+	 * `graph` is the one to show, or none for the ordinary one: a
+	 * terminal's draws the same data its own way (sec 4.4). The window
+	 * takes it over either way.
+	 */
+	explicit bbq_main_window(QWidget *parent = nullptr,
+	                         bbq_forecast_graph *graph = nullptr);
 
 	/* Configure and start fetching. Empty station is a normal state. */
 	/*
@@ -119,6 +125,12 @@ public:
 	/* Re-shape for a device kind, controls and graph together (sec 10). */
 	void set_layout(bbq_layout layout);
 
+	/*
+	 * Between the controls in their row and between its lines. A
+	 * terminal has only whole cells to give (sec 4.4).
+	 */
+	void set_control_spacing(int across, int down);
+
 public slots:
 	/*
 	 * Show and raise, or hide if already visible. What the tray icon calls
@@ -175,6 +187,9 @@ private:
 	 * wide, and want the row rather than the stack.
 	 */
 	bool m_wide_controls = false;
+
+	int m_spacing_across = 6;
+	int m_spacing_down = 6;
 
 	/* Which shape a window this wide should be wearing. */
 	bool wants_wide_controls() const;

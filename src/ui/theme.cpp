@@ -38,6 +38,14 @@ const char *bbq_theme_name(bbq_theme theme) {
 	return "auto";
 }
 
+namespace {
+Qt::ColorScheme terminal_scheme = Qt::ColorScheme::Unknown;
+} // namespace
+
+void bbq_theme_set_terminal_scheme(Qt::ColorScheme scheme) {
+	terminal_scheme = scheme;
+}
+
 Qt::ColorScheme bbq_theme_scheme(bbq_theme theme) {
 	switch (theme) {
 	case bbq_theme::light:
@@ -46,6 +54,10 @@ Qt::ColorScheme bbq_theme_scheme(bbq_theme theme) {
 		return Qt::ColorScheme::Dark;
 	case bbq_theme::automatic:
 		break;
+	}
+
+	if (terminal_scheme != Qt::ColorScheme::Unknown) {
+		return terminal_scheme;
 	}
 
 	/*

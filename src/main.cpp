@@ -19,6 +19,9 @@
 #include "ui/main_window.h"
 #include "ui/tray_icon.h"
 #include "ui/widget_picture.h"
+#ifdef BBQ_TUI
+#include "tui/terminal.h"
+#endif
 #include "graph/forecast_graph.h"
 #include "graph/interpolate.h"
 #include "graph/sweep.h"
@@ -64,6 +67,10 @@ void print_usage(QTextStream &out) {
 	out << "\n";
 	out << "  --version      print the version and exit\n";
 	out << "  --help         print this and exit\n";
+	out << "  --tui          the same window in this terminal; the graph is a\n";
+	out << "                 picture where the terminal shows them and drawn\n";
+	out << "                 in characters elsewhere. --tui text or pixels\n";
+	out << "                 chooses.\n";
 	out << "  --fetch-once   fetch every band once, report what arrived,\n";
 	out << "                 and exit. A diagnostic, not a feature.\n";
 	out << "  --station ID   the watched weather station, e.g. ISTOCK822\n";
@@ -540,6 +547,28 @@ int main(int argc, char *argv[]) {
 	 * decision applied to the rest.
 	 */
 	const bool draws = !wants_headless(argc, argv);
+
+	/*
+	 * IN A TERMINAL (sec 4.4): the same window through qtty, which has to
+	 * choose the platform before the application object is built.
+	 */
+	const bool in_terminal = draws && has_flag(argc, argv, "--tui");
+	if (in_terminal) {
+#ifdef BBQ_TUI
+		if (!bbq_tui_has_terminal()) {
+			QTextStream error(stderr);
+			error << "bbq-predictor: --tui needs a terminal on its input "
+			         "and output\n";
+			return 2;
+		}
+		bbq_tui_prepare();
+#else
+		QTextStream error(stderr);
+		error << "bbq-predictor: this build has no terminal view (it was "
+		         "built with TUI=no)\n";
+		return 2;
+#endif
+	}
 
 	std::unique_ptr<QCoreApplication> app;
 	if (draws) {
@@ -1109,7 +1138,16 @@ int main(int argc, char *argv[]) {
 	 */
 	QApplication::setQuitOnLastWindowClosed(!bbq_tray_icon::is_available());
 
-	bbq_main_window window;
+	bbq_forecast_graph *graph = nullptr;
+#ifdef BBQ_TUI
+	if (in_terminal) {
+		bbq_tui_setup(*qApp);
+		graph = new bbq_terminal_graph(bbq_tui_graph_resolve(
+		        bbq_option_value(arguments, QStringLiteral("--tui"))));
+	}
+#endif
+
+	bbq_main_window window(nullptr, graph);
 	bbq_tray_icon tray;
 
 	QObject::connect(&tray, &bbq_tray_icon::toggle_requested,
@@ -1134,7 +1172,19 @@ int main(int argc, char *argv[]) {
 	 * no tray and no window there would be no way back to the program at
 	 * all, so the window is shown in that case instead of hidden.
 	 */
-	if (bbq_tray_icon::is_available()) {
+	if (in_terminal) {
+		/* qtty shows it, as the whole terminal, and there is no tray. */
+#ifdef BBQ_TUI
+		QObject::connect(static_cast<bbq_terminal_graph *>(graph),
+		                 &bbq_terminal_graph::terminal_scheme_changed, &window, [&window]() {
+			window.apply_theme(bbq_theme_resolve(bbq_settings::theme()));
+		});
+		window.set_control_spacing(bbq_tui_cell().width(), 0);
+
+		/* Where the keys go first: the graph's are the ones worth having. */
+		window.graph()->setFocus();
+#endif
+	} else if (bbq_tray_icon::is_available()) {
 		tray.show();
 		window.show();
 	} else {
@@ -1387,5 +1437,10 @@ int main(int argc, char *argv[]) {
 	 * window: on Android Qt had no accessibility context and answered
 	 * every child list empty, so TalkBack found nothing at all.
 	 */
+#ifdef BBQ_TUI
+	if (in_terminal) {
+		return bbq_tui_exec(*qApp, window);
+	}
+#endif
 	return draws ? QApplication::exec() : QCoreApplication::exec();
 }

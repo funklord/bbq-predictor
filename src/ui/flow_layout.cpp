@@ -2,8 +2,9 @@
 
 #include <QWidget>
 
-bbq_flow_layout::bbq_flow_layout(QWidget *parent, int spacing)
-    : QLayout(parent), m_spacing(spacing) {
+bbq_flow_layout::bbq_flow_layout(QWidget *parent, int spacing, int line_spacing)
+    : QLayout(parent), m_spacing(spacing),
+      m_line_spacing(line_spacing < 0 ? spacing : line_spacing) {
 	setContentsMargins(0, 0, 0, 0);
 }
 
@@ -124,7 +125,7 @@ int bbq_flow_layout::do_layout(const QRect &rect, bool measure_only) const {
 		 */
 		if (next > inside.right() + 1 && line_height > 0) {
 			x = inside.x();
-			y += line_height + m_spacing;
+			y += line_height + m_line_spacing;
 			line_height = 0;
 		}
 

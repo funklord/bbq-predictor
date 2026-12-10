@@ -74,10 +74,9 @@ applets that come with GNOME and KDE:
 
 ## Not there yet
 
-- **The applet does not read the server yet.** The publisher, the
-  daemon and the applet's reading of them are built and packaged, but
-  the applet is built with the publisher's public key, and until it is,
-  every applet scrapes for itself (`project.md` sec 15).
+- **What makes a good afternoon is not a setting.** The temperatures,
+  the wind and the hours the grilling score works from are one cook's
+  (`project.md` sec 7.1).
 
 `project.md` is the authoritative record -- what was decided, why, what
 was measured, and what is still open. **Read it before the code.** It is
@@ -163,6 +162,7 @@ down and the two disagreed.
 
     make            # build
     make run        # build and run
+    make TUI=no     # without the terminal view, and so without qtty
     make check      # style and tests: what must pass before a commit
     make help       # every target, with what it does
 

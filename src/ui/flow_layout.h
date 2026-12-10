@@ -22,7 +22,8 @@
  */
 class bbq_flow_layout : public QLayout {
 public:
-	explicit bbq_flow_layout(QWidget *parent, int spacing = 6);
+	/* Between items, and between lines where that is to differ. */
+	explicit bbq_flow_layout(QWidget *parent, int spacing = 6, int line_spacing = -1);
 	~bbq_flow_layout() override;
 
 	void addItem(QLayoutItem *item) override;
@@ -47,6 +48,7 @@ private:
 
 	QList<QLayoutItem *> m_items;
 	int m_spacing;
+	int m_line_spacing;
 };
 
 #endif

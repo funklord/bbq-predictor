@@ -234,6 +234,13 @@ endif
 # and the window uses 6.5's colour scheme and permissions -- where the
 # server builds and the applet does not, and a server does not want it.
 # The Debian profile pkg.bbq-predictor.server-only sets it.
+# The terminal view, `bbq-predictor --tui` (project.md sec 4.4), from the
+# vendored qtty; TUI=no leaves it out. Built in a directory of its own
+# under BUILD_DIR, so no build writes into the submodule.
+TUI ?= yes
+QTTY_BUILD_DIR = $(BUILD_DIR)/qtty
+QTTY_LIB = $(if $(filter no,$(TUI))$(filter 1,$(SERVER_ONLY)),,$(QTTY_BUILD_DIR)/lib/libqtty.a)
+
 SERVER_ONLY ?=
 ifeq ($(SERVER_ONLY),1)
 APPLET_ARTIFACT =
@@ -255,7 +262,9 @@ all: $(APPLET_ARTIFACT) $(SERVE_ARTIFACT) $(PUBLISH_ARTIFACT)
 # real one -- a checkout owned by another uid, "dubious ownership" -- read
 # as an export. A submodule present at another commit is left alone:
 # that is somebody's work, and moving a pin is a reviewed commit.
-SUBMODULE_PATHS = monocypher
+# qtty puts the window in a terminal (sec 4.4) and is asked for only where
+# that is built.
+SUBMODULE_PATHS = monocypher $(if $(QTTY_LIB),qtty)
 
 submodules:
 	@missing=''; \
@@ -297,7 +306,7 @@ endef
 QMAKE_ARGS = $(QMAKE_CONFIG) QMAKE_CXX=$(CXX) BBQ_VERSION=$(VERSION)
 
 $(BUILD_DIR)/qmake.args: FORCE
-	$(call bbq_qmake_stamp,$(QMAKE) $(QMAKE_ARGS))
+	$(call bbq_qmake_stamp,$(QMAKE) $(QMAKE_ARGS) $(QTTY_LIB))
 
 $(PUBLISH_BUILD_DIR)/qmake.args: FORCE
 	$(call bbq_qmake_stamp,$(QMAKE) $(QMAKE_ARGS))
@@ -348,10 +357,13 @@ define bbq_flags_record
 	printf '%s\n' "$$want" > '$@'
 endef
 
-FLAGS_RECORDS = $(BUILD_DIR)/flags.source $(PUBLISH_BUILD_DIR)/flags.source
-$(FLAGS_RECORDS) $(BUILD_DIR)/Makefile $(PUBLISH_BUILD_DIR)/Makefile: export HANDED_CFLAGS := $(HANDED_CFLAGS)
-$(FLAGS_RECORDS) $(BUILD_DIR)/Makefile $(PUBLISH_BUILD_DIR)/Makefile: export HANDED_CXXFLAGS := $(HANDED_CXXFLAGS)
-$(FLAGS_RECORDS) $(BUILD_DIR)/Makefile $(PUBLISH_BUILD_DIR)/Makefile: export HANDED_LFLAGS := $(HANDED_LFLAGS)
+FLAGS_RECORDS = $(BUILD_DIR)/flags.source $(PUBLISH_BUILD_DIR)/flags.source \
+                $(QTTY_BUILD_DIR)/flags.source
+HANDED_MAKEFILES = $(BUILD_DIR)/Makefile $(PUBLISH_BUILD_DIR)/Makefile \
+                   $(QTTY_BUILD_DIR)/Makefile
+$(FLAGS_RECORDS) $(HANDED_MAKEFILES): export HANDED_CFLAGS := $(HANDED_CFLAGS)
+$(FLAGS_RECORDS) $(HANDED_MAKEFILES): export HANDED_CXXFLAGS := $(HANDED_CXXFLAGS)
+$(FLAGS_RECORDS) $(HANDED_MAKEFILES): export HANDED_LFLAGS := $(HANDED_LFLAGS)
 $(FLAGS_RECORDS): FORCE
 	$(bbq_flags_record)
 
@@ -364,7 +376,24 @@ $(BUILD_DIR)/Makefile: bbq-predictor.pro core.pri $(BUILD_DIR)/qmake.args \
                        $(BUILD_DIR)/flags.source | submodules
 	mkdir -p $(BUILD_DIR)
 	cd $(BUILD_DIR) && $(QMAKE) $(CURDIR)/bbq-predictor.pro $(QMAKE_ARGS) \
+	        BBQ_QTTY_LIB=$(if $(QTTY_LIB),$(abspath $(QTTY_LIB))) \
 	        $(HANDED_QMAKE_ARGS)
+
+# qtty's library, by qtty's own project file. FORCE, because what it is
+# made of is its own Makefile's to know: moving the submodule's pin has to
+# reach the binary, and with nothing changed that make writes no file.
+$(QTTY_BUILD_DIR)/qmake.args: FORCE
+	$(call bbq_qmake_stamp,$(QMAKE) $(QMAKE_CONFIG) $(CXX))
+
+$(QTTY_BUILD_DIR)/Makefile: $(QTTY_BUILD_DIR)/qmake.args \
+                            $(QTTY_BUILD_DIR)/flags.source | submodules
+	mkdir -p $(QTTY_BUILD_DIR)
+	cd $(QTTY_BUILD_DIR) && $(QMAKE) $(CURDIR)/qtty/src/src.pro $(QMAKE_CONFIG) \
+	        QMAKE_CXX=$(CXX) QTTY_LIB_DIR=$(abspath $(QTTY_BUILD_DIR)/lib) \
+	        $(HANDED_QMAKE_ARGS)
+
+$(QTTY_BUILD_DIR)/lib/libqtty.a: $(QTTY_BUILD_DIR)/Makefile FORCE
+	@$(MAKE) --no-print-directory -C $(QTTY_BUILD_DIR)
 
 # The sources and headers are prerequisites so that adding a file rebuilds
 # through qmake's Makefile rather than being missed. qmake's own generated
@@ -384,7 +413,7 @@ $(BUILD_DIR)/Makefile: bbq-predictor.pro core.pri $(BUILD_DIR)/qmake.args \
 #
 # The temporary lives in the same directory on purpose: rename cannot
 # cross filesystems, and /tmp frequently is one.
-$(BUILD_DIR)/$(TARGET): $(BUILD_DIR)/Makefile $(SOURCES) $(HEADERS)
+$(BUILD_DIR)/$(TARGET): $(BUILD_DIR)/Makefile $(SOURCES) $(HEADERS) $(QTTY_LIB)
 	$(MAKE) -C $(BUILD_DIR)
 
 # Only for the default build directory, per the note above.
@@ -545,9 +574,10 @@ TEST_SOURCES = $(wildcard test/*.cpp test/*.pro test/*.pri)
 $(TEST_BUILD_DIR)/Makefile: test/tests.pro $(TEST_SOURCES) | submodules
 	mkdir -p $(TEST_BUILD_DIR)
 	cd $(TEST_BUILD_DIR) && $(QMAKE) $(CURDIR)/test/tests.pro $(QMAKE_CONFIG) \
-	        QMAKE_CXX=$(CXX) BBQ_SERVER_ONLY=$(SERVER_ONLY)
+	        QMAKE_CXX=$(CXX) BBQ_SERVER_ONLY=$(SERVER_ONLY) \
+	        BBQ_QTTY_LIB=$(if $(QTTY_LIB),$(abspath $(QTTY_LIB)))
 
-tests-build: $(TEST_BUILD_DIR)/Makefile
+tests-build: $(TEST_BUILD_DIR)/Makefile $(QTTY_LIB)
 	$(MAKE) -C $(TEST_BUILD_DIR)
 
 # The suite at hostile clock readings (project.md sec 16.105).

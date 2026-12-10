@@ -2969,6 +2969,85 @@ well at 44 can close up a digit's counters at 22. It writes both now.
 A diagnostic that shows half of what the program produces invites a
 conclusion about the other half.
 
+### 4.4 In a terminal: the same window, and the graph twice
+
+Asked for by the holder 2026-11-25, as "running in qtty", with a graphics
+view and a text view. **qtty is not a terminal**, which the entry in sec
+9.2 took it for: it is the library that puts an ordinary Qt window on a
+terminal's character grid. So the applet did not need a second interface,
+and has none. `bbq-predictor --tui` builds the same `bbq_main_window`,
+and every control works through qtty as it is.
+
+**The graph is the part that had to be thought about**, because qtty's
+way with a custom-painted widget is to snap each stroke to a cell, which
+this one does not survive. It has two ways of drawing, chosen by what the
+terminal answers or by `--tui text` and `--tui pixels`:
+
+- **As a picture**, where the terminal takes them: kitty's protocol,
+  sixel or iTerm2's. It is the painted graph itself, through
+  `paint_graph()`, which draws on any painter -- `QWidget::render()` from
+  inside the widget's own paint left it with no paint device at all, and
+  the picture came out blank.
+- **In characters** (`bbq_text_graph`), anywhere else. A half-block mosaic
+  of the picture, qtty's own fallback, has two pixels to a cell, and the
+  labels alone need a dozen. The lines are braille, two dots by four to a
+  cell; the rain is bars of eighth blocks; the grilling windows are a rule
+  of their own under the plot, since a wash behind thin dots is what sec
+  16.29 says a wash cannot be; the bands are the ribbon.
+
+**Both go through `bbq_graph_columns()`**, the pipeline the painted graph
+draws from, and the view, the wheel, the drag, the keys, the parked
+readout, the axis that holds still and the accessible description are the
+base class's. So the character graph is a last step and not a second
+graph: `it_says_what_the_painted_graph_says` holds the two to one
+sentence. It leaves out the corrected band's rain, and the sample marks,
+which at two dots to a cell would be the line.
+
+**Plus, minus and Home** zoom and come back, in the window too: they were
+the wheel's and the double click's alone, and a terminal may have no
+mouse.
+
+**Seen** in tmux at 80 by 24 and up, and in kitty 0.41 with dark and light
+grounds, on live data from vibes.se. Not seen: sixel, iTerm2, or a
+terminal of sixteen colours.
+
+### 4.4.1 What the terminal's own ground decides
+
+The graph's `auto` theme asks the terminal, before the desktop's files:
+those answer for whichever machine the program runs on, and over ssh that
+is another one. Dark is assumed until the terminal answers. A theme chosen
+against the terminal brings its ground with it, controls and all, by
+handing qtty the palette: filling alone did nothing, because qtty reads a
+white fill as the light palette's Base and so as the terminal's own
+ground.
+
+The inks are lifted to 4.5:1 against the palette's ground. In 256 colours
+the temperature's red became #af0000, at 2.4:1 on near-black, and a dot is
+thinner than the two-pixel line the palette's floor of 3:1 was set for.
+
+### 4.4.2 The picture is at qtty's resolution, not the terminal's
+
+qtty takes every picture to be in its own grid's pixels and scales it to
+the terminal's cell before sending. A picture made at the terminal's
+resolution was therefore scaled twice: in kitty with a cell of 9 by 18
+against the grid's 10 by 19 it stopped a tenth short of its cells, both
+ways. So the graph is sent at the grid's size, which is exact where the
+fonts agree and smoothed where they do not -- softest on a dense screen,
+where the terminal's cell is twice the grid's. Reported to qtty's inbox
+2026-12-10; a picture already the size of its cells would need no
+scaling, and this would then send one.
+
+### 4.4.3 How it is built
+
+qtty is a submodule, built into `$(BUILD_DIR)/qtty` by its own project
+file, and only `src/tui/terminal.cpp` and its test know it. `TUI=no`
+leaves it out, and `--tui` then says so. Android and the server never
+have it. **It is on by default**, unlike raidcfgd's: the holder asked for
+the program to run there, and a view a packaged build does not have is
+one nobody runs. The
+applet grew from 765,040 to 1,381,632 bytes for it, stripped, at -Os
+(2026-12-10); `TUI=no` is there for whoever would rather not.
+
 ## 5. Build
 
 - `make` builds the app. It does not build tests.
@@ -3752,7 +3831,11 @@ anything.
 - ~~**Whether to take Open-Meteo's quarter-hourly block where it is
   genuine.**~~ Taken since sec 2.10.5, as the regional band, where a
   native quarter-hourly model reaches the point
-- **qtty support** (wanted by the holder, 2026-11-25): bbq-predictor
+- ~~**qtty support**~~, built 2026-12-10 as sec 4.4: `--tui`, with the
+  graph as a picture and as characters. What was asked, with one thing
+  wrong in it -- qtty is a library that puts a Qt window in a terminal,
+  not a terminal. The entry as it stood: (wanted by the holder,
+  2026-11-25) bbq-predictor
   should run in qtty, the workspace's own terminal, so that qtty can be
   tested on harder graphical work than text -- a high-resolution
   temperature and rain graph that redraws, pans and pinches is exactly

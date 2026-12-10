@@ -9,7 +9,16 @@
 # and naming them individually is a list that goes stale the next time
 # somebody builds for a new target. Nothing tracked lives under any of
 # them, checked rather than assumed.
-exclude = ["build-*"]
+#
+# And what qtty keeps beside its library: programs, tests and a spike of
+# its own, none of them this project's.
+exclude = ["build-*", "qtty/example", "qtty/spike", "qtty/test", "qtty/tool"]
+
+# The terminal view (project.md sec 4.4), as bbq-predictor.pro and the
+# Makefile turn it on: qtty's sources are compiled straight in, so its
+# headers are on the path and its version is the one its qmake passes.
+include-dirs = ["qtty/include"]
+defines = ["BBQ_TUI", 'QTTY_VERSION_STRING="$file(qtty/VERSION)"']
 
 # The version, in the header src/main.cpp and src/publish/main.cpp include,
 # as qmake writes it into its own build directory (project.md sec 5.4).

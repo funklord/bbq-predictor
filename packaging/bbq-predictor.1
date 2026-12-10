@@ -10,6 +10,10 @@ bbq\-predictor \- weather applet and forecast\-verification archive
 .B bbq\-predictor
 .RI [ options ]
 .br
+.B bbq\-predictor \-\-tui
+.RB [ text | pixels ]
+.RI [ options ]
+.br
 .B bbq\-predictor \-\-fetch\-once
 .RB [ \-\-station
 .IR ID ]
@@ -49,6 +53,28 @@ Print the version and exit.
 .TP
 .B \-\-help
 Print a usage summary and exit.
+.TP
+.BR \-\-tui " [" text | pixels ]
+Run in this terminal instead of on the desktop: the same window, with
+its controls drawn in characters. The graph is the painted one where the
+terminal can show pictures (kitty's protocol, sixel or iTerm2's), and is
+drawn in braille dots and blocks where it cannot;
+.B text
+or
+.B pixels
+overrules what the terminal says of itself. There is no tray.
+.IP
+The arrow keys step the readout through the samples,
+.B +
+and
+.B \-
+zoom,
+.B Home
+goes back to now,
+.B Tab
+moves to the controls, and
+.B Ctrl\-C
+quits. A mouse works where the terminal reports one.
 .TP
 .BI \-\-station " ID"
 The watched station, for example

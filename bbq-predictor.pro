@@ -106,6 +106,7 @@ SOURCES += \
 	src/graph/interpolate.cpp \
 	src/graph/simplify.cpp \
 	src/graph/sweep.cpp \
+	src/graph/text_graph.cpp \
 	src/graph/ticks.cpp \
 	src/model/band_file.cpp \
 	src/ui/accessibility.cpp \
@@ -122,6 +123,7 @@ HEADERS += \
 	src/graph/interpolate.h \
 	src/graph/simplify.h \
 	src/graph/sweep.h \
+	src/graph/text_graph.h \
 	src/graph/ticks.h \
 	src/model/band_file.h \
 	src/ui/accessibility.h \
@@ -132,3 +134,17 @@ HEADERS += \
 	src/ui/widget_picture.h \
 	src/ui/main_window.h \
 	src/ui/tray_icon.h
+
+# --- the terminal view (project.md sec 4.4) --------------------------------
+# qtty, vendored and built by the Makefile, which passes the library in;
+# without one -- TUI=no, or qmake run by hand -- --tui says so. Never on
+# Android, which has no terminal to be in.
+!android:!isEmpty(BBQ_QTTY_LIB) {
+	DEFINES += BBQ_TUI
+	INCLUDEPATH += $$PWD/qtty/include
+	SOURCES += src/tui/terminal.cpp
+	HEADERS += src/tui/terminal.h
+	LIBS += $$BBQ_QTTY_LIB
+	PRE_TARGETDEPS += $$BBQ_QTTY_LIB
+	QT += dbus
+}

@@ -3,6 +3,7 @@
 
 #include <QColor>
 #include <QSize>
+#include <QStringList>
 #include <QRect>
 #include <QTimeZone>
 #include <QPixmap>
@@ -220,11 +221,27 @@ struct bbq_graph_column {
 	double chance = 0.0;
 	bool has_wind = false;
 	double wind = 0.0;
+
+	/* Where it came from, and whether a real sample starts here. */
+	bbq_band band = bbq_band::hourly;
+	bool has_knot = false;
+
+	/* That sample in the readout's own words, where they were asked for. */
+	QStringList reading;
 };
 
 std::vector<bbq_graph_column> bbq_graph_columns(const bbq_composite &composite,
                                                 qint64 from_utc, qint64 to_utc, int width,
-                                                bbq_interpolation method, int smoothing_s);
+                                                bbq_interpolation method, int smoothing_s,
+                                                bool with_readings = false);
+
+/*
+ * The top of the rain axis, which is a constant rather than the day's
+ * peak (sec 3.16), and the colour each band has in the ribbon: shared
+ * with the graph drawn in characters (sec 4.4).
+ */
+inline constexpr double bbq_rain_full_scale_mm_h = 10.0;
+QColor bbq_band_colour(const bbq_graph_palette &palette, bbq_band band);
 
 /*
  * The halo under a curve, filled as spans rather than stroked as a wide
@@ -322,7 +339,7 @@ public:
 	void set_scale_steadiness(int percent);
 	int scale_steadiness() const { return m_scale_steadiness; }
 
-	void set_theme(bbq_theme theme);
+	virtual void set_theme(bbq_theme theme);
 	bbq_theme theme() const { return m_theme; }
 
 	/*
@@ -469,7 +486,31 @@ protected:
 	bool event(QEvent *event) override;
 	void leaveEvent(QEvent *event) override;
 
+	/*
+	 * What a subclass that draws the same data another way has to keep
+	 * (sec 4.4): where the plot is, in pixels of this widget, and which
+	 * of its columns hold a sample. The pointer, the wheel and the keys
+	 * all work from these, so a drawing that sets them gets them free.
+	 */
+	void set_drawn(const QRect &plot, std::vector<int> knot_columns, int now_column) {
+		m_plot = plot;
+		m_knot_columns = std::move(knot_columns);
+		m_now_column = now_column;
+	}
+	const bbq_series &corrected() const { return m_corrected; }
+
+	/*
+	 * The graph as this widget would show it, in its own coordinates, on
+	 * any painter: a terminal is sent it as a picture (sec 4.4), from
+	 * inside this widget's own paint, where Qt allows no second one.
+	 */
+	void paint_graph(QPainter &painter, const QRect &exposed);
+	void settle_scale(double &temperature_low, double &temperature_high);
+	void describe(const QStringList &now_reading, const QStringList &cursor_reading);
+
 private:
+	void zoom_about(double offset, double steps);
+
 	/*
 	 * Rebuild m_palette from the theme, clamped against the foreign
 	 * ground when one has been named. See set_contrast_ground.

@@ -44,6 +44,14 @@ const char *bbq_theme_name(bbq_theme theme);
 Qt::ColorScheme bbq_theme_scheme(bbq_theme theme);
 
 /*
+ * What the terminal says its own ground is (sec 4.4), which outranks the
+ * platform and the desktop's files for `automatic`: they answer for the
+ * desktop the program is started from, and over ssh that is another
+ * machine's. Unknown, the normal state, says there is no terminal.
+ */
+void bbq_theme_set_terminal_scheme(Qt::ColorScheme scheme);
+
+/*
  * The colour-scheme files the desktops here write, most authoritative
  * first. Separate from the parser below so a test can supply its own.
  *

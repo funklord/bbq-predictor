@@ -73,7 +73,7 @@ const int margin_top = 10;
  * "+" so a clipped trace says so -- losing the top of a downpour
  * silently would be the one thing sec 3.5 refuses to do with rain.
  */
-const double rain_full_scale_mm_h = 10.0;
+const double rain_full_scale_mm_h = bbq_rain_full_scale_mm_h;
 
 /*
  * How far the hour marks reach in from the top and bottom (sec 3.20).
@@ -254,7 +254,9 @@ const int dot_stamp_offsets = 8;
  * ground half a width past the ink, which is what an end needs.
  */
 
-QColor band_colour(const bbq_graph_palette &palette, bbq_band band) {
+} // namespace
+
+QColor bbq_band_colour(const bbq_graph_palette &palette, bbq_band band) {
 	switch (band) {
 	case bbq_band::observed:
 		return palette.band_observed;
@@ -276,6 +278,8 @@ QColor band_colour(const bbq_graph_palette &palette, bbq_band band) {
 
 	return palette.grid;
 }
+
+namespace {
 
 /*
  * Reduce one column, which is where sec 3.5 lives.
@@ -1073,11 +1077,60 @@ bbq_graph_palette palette_for(Qt::ColorScheme scheme) {
 	return chosen;
 }
 
+/*
+ * The fields a reading is said in, for the readout row and for the
+ * accessible description below alike, so the two cannot disagree.
+ */
+QStringList reading_fields(const column &c, bool wide_enough, const QTimeZone &zone) {
+	QStringList parts;
+	parts.append(bbq_readout_time_label(c.knot_utc, c.knot_last_utc, c.knot_count,
+	                                    wide_enough, zone));
+
+	if (c.knot_has_temperature) {
+		QString temperature = bbq_format_temperature(c.knot_temperature, 1) + bbq_forecast_graph::tr(" C");
+		/*
+		 * And the range behind it, where the column holds one (sec
+		 * 13.2.1). Zoomed out, the band shows a day from -18 to -2
+		 * and the mean alone said -10.0 C: the readout and the plot
+		 * describing one column differently.
+		 */
+		const QString low = bbq_format_temperature(c.temperature_low, 1);
+		const QString high = bbq_format_temperature(c.temperature_high, 1);
+		if (c.has_range && c.knot_count > 1 && low != high) {
+			temperature += bbq_forecast_graph::tr(" (%1 to %2)").arg(low, high);
+		}
+		parts.append(temperature);
+	}
+	if (c.knot_has_rain) {
+		/*
+		 * One decimal rather than two. The second never decided
+		 * anything and it cost a character in the row that has to
+		 * fit.
+		 */
+		parts.append(QString::number(c.knot_rain, 'f', 1) + bbq_forecast_graph::tr(" mm/h"));
+	}
+	if (c.knot_has_chance) {
+		parts.append(QString::number(c.knot_chance, 'f', 0) + QStringLiteral("%"));
+	}
+	if (c.knot_has_wind) {
+		parts.append(QString::number(c.knot_wind, 'f', 0) + bbq_forecast_graph::tr(" km/h"));
+	}
+
+	/*
+	 * The band, without the provider. "nowcast / wunderground" was
+	 * the longest line in the old box and therefore set its width,
+	 * to say something the ribbon underneath already says in colour.
+	 */
+	parts.append(QString::fromLatin1(bbq_band_name(c.band)));
+	return parts;
+}
+
 } // namespace
 
 std::vector<bbq_graph_column> bbq_graph_columns(const bbq_composite &composite,
                                                 qint64 from_utc, qint64 to_utc, int width,
-                                                bbq_interpolation method, int smoothing_s) {
+                                                bbq_interpolation method, int smoothing_s,
+                                                bool with_readings) {
 	std::vector<bbq_graph_column> out;
 	for (const column &c : build_columns(composite, from_utc, to_utc, width, method,
 	                                     smoothing_s)) {
@@ -1091,6 +1144,11 @@ std::vector<bbq_graph_column> bbq_graph_columns(const bbq_composite &composite,
 		one.chance = c.chance;
 		one.has_wind = c.has_wind;
 		one.wind = c.wind;
+		one.band = c.band;
+		one.has_knot = c.has_knot;
+		if (c.has_knot && with_readings) {
+			one.reading = reading_fields(c, true, composite.zone());
+		}
 		out.push_back(one);
 	}
 	return out;
@@ -1672,6 +1730,28 @@ void bbq_forecast_graph::keyPressEvent(QKeyEvent *event) {
 		set_cursor_column(-1);
 		return;
 	}
+	/*
+	 * ZOOM AND HOME BY KEYBOARD (sec 4.4). They were the wheel's, the
+	 * pinch's and the double click's alone, which leaves out a terminal
+	 * with no mouse. Zoomed about the readout when one is parked, else
+	 * about the middle, by two of the wheel's notches. By the text and
+	 * not the key, since + and = share a key on some layouts and on
+	 * others do not.
+	 */
+	const QString typed = event->text();
+	if (typed == QStringLiteral("+") || typed == QStringLiteral("=")) {
+		zoom_about(m_cursor_column >= 0 ? m_cursor_column : m_plot.width() / 2.0, 2.0);
+		return;
+	}
+	if (typed == QStringLiteral("-")) {
+		zoom_about(m_cursor_column >= 0 ? m_cursor_column : m_plot.width() / 2.0, -2.0);
+		return;
+	}
+	if (key == Qt::Key_Home) {
+		m_cursor_column = -1;
+		follow_now();
+		return;
+	}
 	if (key != Qt::Key_Left && key != Qt::Key_Right) {
 		QWidget::keyPressEvent(event);
 		return;
@@ -1925,6 +2005,32 @@ bool bbq_forecast_graph::event(QEvent *event) {
 	return true;
 }
 
+/*
+ * Zoom by wheel notches, in when positive, keeping the moment `offset`
+ * pixels into the plot where it is.
+ */
+void bbq_forecast_graph::zoom_about(double offset, double steps) {
+	if (m_plot.width() <= 0) {
+		return;
+	}
+
+	const qint64 span = view_span_s();
+	const qint64 from = view_from_utc();
+	const double anchor = from + offset * (static_cast<double>(span) / m_plot.width());
+
+	const double scale = std::pow(1.0 / 1.25, steps);
+	const qint64 wanted = static_cast<qint64>(span * scale);
+
+	set_view(0, wanted);
+
+	/* set_view has clamped the span; the anchor is held against it. */
+	const double per_pixel = static_cast<double>(m_view_span_s) / m_plot.width();
+	m_view_from = static_cast<qint64>(anchor - offset * per_pixel);
+
+	emit view_changed(view_from_utc(), view_from_utc() + view_span_s());
+	update();
+}
+
 void bbq_forecast_graph::wheelEvent(QWheelEvent *event) {
 	if (m_plot.width() <= 0) {
 		QWidget::wheelEvent(event);
@@ -1940,22 +2046,7 @@ void bbq_forecast_graph::wheelEvent(QWheelEvent *event) {
 	        static_cast<double>(m_plot.width()),
 	        event->position().x() - m_plot.left()));
 
-	const qint64 span = view_span_s();
-	const qint64 from = view_from_utc();
-	const double anchor = from + offset * (static_cast<double>(span) / m_plot.width());
-
-	const double steps = event->angleDelta().y() / 120.0;
-	const double scale = std::pow(1.0 / 1.25, steps);
-	const qint64 wanted = static_cast<qint64>(span * scale);
-
-	set_view(0, wanted);
-
-	/* set_view has clamped the span; the anchor is held against it. */
-	const double per_pixel = static_cast<double>(m_view_span_s) / m_plot.width();
-	m_view_from = static_cast<qint64>(anchor - offset * per_pixel);
-
-	emit view_changed(view_from_utc(), view_from_utc() + view_span_s());
-	update();
+	zoom_about(offset, event->angleDelta().y() / 120.0);
 	event->accept();
 }
 
@@ -2045,8 +2136,100 @@ void bbq_forecast_graph::set_opaque_background(bool opaque) {
 	update();
 }
 
+/*
+ * The accessible description (sec 16.127): the reading nearest now, and
+ * the parked readout's when there is one. Empty lists say there is none.
+ */
+void bbq_forecast_graph::describe(const QStringList &now_reading,
+                                  const QStringList &cursor_reading) {
+	QStringList spoken;
+	if (!now_reading.isEmpty()) {
+		spoken << tr("Now: %1").arg(now_reading.join(QStringLiteral(", ")));
+	}
+	if (!cursor_reading.isEmpty()) {
+		spoken << tr("At the cursor: %1").arg(cursor_reading.join(QStringLiteral(", ")));
+	}
+	if (spoken.isEmpty()) {
+		spoken << tr("No forecast near now in view");
+	}
+	const QString description = spoken.join(QStringLiteral(". "));
+	if (description != accessibleDescription()) {
+		setAccessibleDescription(description);
+	}
+}
+
+/*
+ * The temperature axis for a visible range: at least four degrees, held
+ * still as the steadiness asks, and padded. Its own function because the
+ * character drawing (sec 4.4) has the same axis.
+ */
+void bbq_forecast_graph::settle_scale(double &temperature_low,
+                                      double &temperature_high) {
+	if (temperature_high - temperature_low < 4.0) {
+		const double middle = (temperature_high + temperature_low) / 2.0;
+		temperature_low = middle - 2.0;
+		temperature_high = middle + 2.0;
+	}
+
+	/*
+	 * Hold the scale still (project.md sec 3.14).
+	 *
+	 * The range above is exactly what is visible, recomputed every
+	 * paint -- so dragging slides new extremes in and out and the axis
+	 * moves under the curve continuously. That is precise and unreadable:
+	 * the eye cannot tell a temperature rising from an axis falling.
+	 *
+	 * Two things fix it together. The range is rounded OUTWARD to a
+	 * quantum, so it changes in visible steps rather than continuously;
+	 * and the previous range is kept while it still contains the data
+	 * and is not wastefully large, so scrolling within it moves nothing
+	 * at all.
+	 *
+	 * At 0 this is off entirely, because "follows the data exactly" is a
+	 * legitimate thing to want and is what every version before this did.
+	 */
+	if (m_scale_steadiness > 0) {
+		const double fraction = m_scale_steadiness / 100.0;
+		const double quantum = 1.0 + 4.0 * fraction;
+
+		double stepped_low = std::floor(temperature_low / quantum) * quantum;
+		double stepped_high = std::ceil(temperature_high / quantum) * quantum;
+
+		/*
+		 * Keep what was there if it still fits and has not become much
+		 * bigger than needed -- the second half matters, or a scale
+		 * stretched once by a hot afternoon would stay stretched all
+		 * week.
+		 */
+		const bool still_fits = m_scale_held &&
+		                        m_scale_low <= temperature_low &&
+		                        m_scale_high >= temperature_high;
+		const double slack = (stepped_high - stepped_low) + 2.0 * quantum;
+
+		if (still_fits && (m_scale_high - m_scale_low) <= slack) {
+			stepped_low = m_scale_low;
+			stepped_high = m_scale_high;
+		}
+
+		m_scale_low = stepped_low;
+		m_scale_high = stepped_high;
+		m_scale_held = true;
+
+		temperature_low = stepped_low;
+		temperature_high = stepped_high;
+	}
+
+	const double temperature_pad = (temperature_high - temperature_low) * 0.12;
+	temperature_low -= temperature_pad;
+	temperature_high += temperature_pad;
+}
+
 void bbq_forecast_graph::paintEvent(QPaintEvent *event) {
 	QPainter painter(this);
+	paint_graph(painter, event->rect());
+}
+
+void bbq_forecast_graph::paint_graph(QPainter &painter, const QRect &exposed) {
 
 	/*
 	 * ANTIALIASED, WHICH IS NOT FREE AND IS WORTH IT (sec 16.89).
@@ -2078,7 +2261,7 @@ void bbq_forecast_graph::paintEvent(QPaintEvent *event) {
 	 */
 	painter.setRenderHint(QPainter::Antialiasing);
 	if (m_opaque_background) {
-		painter.fillRect(event->rect(), m_palette.background);
+		painter.fillRect(exposed, m_palette.background);
 	}
 
 	/*
@@ -2252,63 +2435,7 @@ void bbq_forecast_graph::paintEvent(QPaintEvent *event) {
 		temperature_high = 1.0;
 	}
 
-	if (temperature_high - temperature_low < 4.0) {
-		const double middle = (temperature_high + temperature_low) / 2.0;
-		temperature_low = middle - 2.0;
-		temperature_high = middle + 2.0;
-	}
-
-	/*
-	 * Hold the scale still (project.md sec 3.14).
-	 *
-	 * The range above is exactly what is visible, recomputed every
-	 * paint -- so dragging slides new extremes in and out and the axis
-	 * moves under the curve continuously. That is precise and unreadable:
-	 * the eye cannot tell a temperature rising from an axis falling.
-	 *
-	 * Two things fix it together. The range is rounded OUTWARD to a
-	 * quantum, so it changes in visible steps rather than continuously;
-	 * and the previous range is kept while it still contains the data
-	 * and is not wastefully large, so scrolling within it moves nothing
-	 * at all.
-	 *
-	 * At 0 this is off entirely, because "follows the data exactly" is a
-	 * legitimate thing to want and is what every version before this did.
-	 */
-	if (m_scale_steadiness > 0) {
-		const double fraction = m_scale_steadiness / 100.0;
-		const double quantum = 1.0 + 4.0 * fraction;
-
-		double stepped_low = std::floor(temperature_low / quantum) * quantum;
-		double stepped_high = std::ceil(temperature_high / quantum) * quantum;
-
-		/*
-		 * Keep what was there if it still fits and has not become much
-		 * bigger than needed -- the second half matters, or a scale
-		 * stretched once by a hot afternoon would stay stretched all
-		 * week.
-		 */
-		const bool still_fits = m_scale_held &&
-		                        m_scale_low <= temperature_low &&
-		                        m_scale_high >= temperature_high;
-		const double slack = (stepped_high - stepped_low) + 2.0 * quantum;
-
-		if (still_fits && (m_scale_high - m_scale_low) <= slack) {
-			stepped_low = m_scale_low;
-			stepped_high = m_scale_high;
-		}
-
-		m_scale_low = stepped_low;
-		m_scale_high = stepped_high;
-		m_scale_held = true;
-
-		temperature_low = stepped_low;
-		temperature_high = stepped_high;
-	}
-
-	const double temperature_pad = (temperature_high - temperature_low) * 0.12;
-	temperature_low -= temperature_pad;
-	temperature_high += temperature_pad;
+	settle_scale(temperature_low, temperature_high);
 
 	const auto y_for_temperature = [&](double value) {
 		const double span = temperature_high - temperature_low;
@@ -3677,10 +3804,10 @@ void bbq_forecast_graph::paintEvent(QPaintEvent *event) {
 		 * a view, not once per pixel -- so it is drawn as the few
 		 * rectangles it really is.
 		 */
-		const QColor ink = band_colour(m_palette, columns[x].band);
+		const QColor ink = bbq_band_colour(m_palette, columns[x].band);
 		int end = x + 1;
 		while (end < plot.width() && columns[end].covered &&
-		       band_colour(m_palette, columns[end].band) == ink) {
+		       bbq_band_colour(m_palette, columns[end].band) == ink) {
 			++end;
 		}
 
@@ -3873,54 +4000,6 @@ void bbq_forecast_graph::paintEvent(QPaintEvent *event) {
 		return -1;
 	};
 
-	/*
-	 * The fields a reading is said in, for the readout row and for the
-	 * accessible description below alike, so the two cannot disagree.
-	 */
-	const auto reading_fields = [&](const column &c, bool wide_enough) {
-		QStringList parts;
-		parts.append(bbq_readout_time_label(c.knot_utc, c.knot_last_utc, c.knot_count,
-		                                    wide_enough, zone));
-
-		if (c.knot_has_temperature) {
-			QString temperature = bbq_format_temperature(c.knot_temperature, 1) + tr(" C");
-			/*
-			 * And the range behind it, where the column holds one (sec
-			 * 13.2.1). Zoomed out, the band shows a day from -18 to -2
-			 * and the mean alone said -10.0 C: the readout and the plot
-			 * describing one column differently.
-			 */
-			const QString low = bbq_format_temperature(c.temperature_low, 1);
-			const QString high = bbq_format_temperature(c.temperature_high, 1);
-			if (c.has_range && c.knot_count > 1 && low != high) {
-				temperature += tr(" (%1 to %2)").arg(low, high);
-			}
-			parts.append(temperature);
-		}
-		if (c.knot_has_rain) {
-			/*
-			 * One decimal rather than two. The second never decided
-			 * anything and it cost a character in the row that has to
-			 * fit.
-			 */
-			parts.append(QString::number(c.knot_rain, 'f', 1) + tr(" mm/h"));
-		}
-		if (c.knot_has_chance) {
-			parts.append(QString::number(c.knot_chance, 'f', 0) + QStringLiteral("%"));
-		}
-		if (c.knot_has_wind) {
-			parts.append(QString::number(c.knot_wind, 'f', 0) + tr(" km/h"));
-		}
-
-		/*
-		 * The band, without the provider. "nowcast / wunderground" was
-		 * the longest line in the old box and therefore set its width,
-		 * to say something the ribbon underneath already says in colour.
-		 */
-		parts.append(QString::fromLatin1(bbq_band_name(c.band)));
-		return parts;
-	};
-
 	int readout_column = -1;
 	if (m_cursor_column >= 0 && m_cursor_column < plot.width()) {
 		const int found = nearest_knot(m_cursor_column);
@@ -3975,7 +4054,7 @@ void bbq_forecast_graph::paintEvent(QPaintEvent *event) {
 			 */
 			const bool wide_enough = plot.width() >= 420;
 
-			QStringList parts = reading_fields(c, wide_enough);
+			QStringList parts = reading_fields(c, wide_enough, zone);
 
 			/*
 			 * MEASURED, and shortened by dropping fields rather than
@@ -4056,7 +4135,6 @@ void bbq_forecast_graph::paintEvent(QPaintEvent *event) {
 	 * Set only when it changes, since setting it is an event to every
 	 * listening screen reader.
 	 */
-	QStringList spoken;
 	const int now_column = int(now_x - plot.left());
 
 	m_knot_columns.clear();
@@ -4066,24 +4144,17 @@ void bbq_forecast_graph::paintEvent(QPaintEvent *event) {
 		}
 	}
 	m_now_column = now_column;
+
+	QStringList now_reading;
 	if (now_column >= 0 && now_column < plot.width()) {
 		const int found = nearest_knot(now_column);
 		if (found >= 0) {
-			spoken << tr("Now: %1").arg(reading_fields(columns[found], true).join(QStringLiteral(", ")));
+			now_reading = reading_fields(columns[found], true, zone);
 		}
 	}
-	if (readout_column >= 0) {
-		spoken << tr("At the cursor: %1")
-		                  .arg(reading_fields(columns[readout_column], true)
-		                               .join(QStringLiteral(", ")));
-	}
-	if (spoken.isEmpty()) {
-		spoken << tr("No forecast near now in view");
-	}
-	const QString description = spoken.join(QStringLiteral(". "));
-	if (description != accessibleDescription()) {
-		setAccessibleDescription(description);
-	}
+	describe(now_reading, readout_column >= 0
+	                              ? reading_fields(columns[readout_column], true, zone)
+	                              : QStringList());
 
 	/* --- axis labels --------------------------------------------------- */
 	painter.setPen(m_palette.axis_text);

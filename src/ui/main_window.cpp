@@ -80,14 +80,17 @@ QString bbq_smoothing_name(int seconds) {
 
 } // namespace
 
-bbq_main_window::bbq_main_window(QWidget *parent)
+bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
         : QWidget(parent), m_method_box(nullptr), m_smoothing_box(nullptr),
           m_layout_box(nullptr), m_controls(nullptr),
           m_station_box(nullptr), m_verdict(nullptr), m_freshness_label(nullptr),
-          m_graph(nullptr), m_feed(nullptr) {
+          m_graph(graph), m_feed(nullptr) {
 	setWindowTitle(tr("bbq-predictor"));
 
-	m_graph = new bbq_forecast_graph(this);
+	if (m_graph == nullptr) {
+		m_graph = new bbq_forecast_graph(this);
+	}
+	m_graph->setParent(this);
 
 	/*
 	 * Remembered presentation, applied before the controls read the
@@ -912,6 +915,12 @@ void bbq_main_window::resizeEvent(QResizeEvent *event) {
 	set_layout(m_layout);
 }
 
+void bbq_main_window::set_control_spacing(int across, int down) {
+	m_spacing_across = across;
+	m_spacing_down = down;
+	set_layout(m_layout);
+}
+
 void bbq_main_window::set_layout(bbq_layout layout) {
 	m_graph->set_layout(layout);
 
@@ -1024,7 +1033,7 @@ void bbq_main_window::set_layout(bbq_layout layout) {
 		 * wrapping costs plot rather than reachability, and only at
 		 * widths where the alternative was losing controls entirely.
 		 */
-		bbq_flow_layout *row = new bbq_flow_layout(m_controls, 6);
+		bbq_flow_layout *row = new bbq_flow_layout(m_controls, m_spacing_across, m_spacing_down);
 		row->setContentsMargins(m_metrics.control_margin, 0,
 		                        m_metrics.control_margin, 0);
 
