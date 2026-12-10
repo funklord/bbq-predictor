@@ -12,6 +12,9 @@ Build-Depends: debhelper-compat (= 13),
 # has it anyway, which hid this until a clean bookworm build failed every
 # store test with "Driver not loaded" (project.md sec 15.15).
                libqt6sql6-sqlite <!nocheck>,
+# qtty measures its character grid from this font and stops without it,
+# so the terminal view's tests do too (project.md sec 4.4.4).
+               fonts-dejavu-mono <!nocheck !pkg.bbq-predictor.server-only>,
 # The window's alone. The profile pkg.bbq-predictor.server-only builds the
 # server half for a release whose Qt predates the window's (project.md
 # sec 15.15), and needs neither.
@@ -35,6 +38,9 @@ Depends: ${shlibs:Depends},
 # sec 15.13). A desktop has it in practice; a minimal install without
 # recommends would fetch nothing and say only that handshakes failed.
          ca-certificates
+# For --tui, which lays the window out on this font's cells whatever the
+# terminal draws with, and cannot start with no monospace font at all.
+Recommends: fonts-dejavu-mono
 Description: weather applet and forecast-verification archive
  A Qt Widgets applet that draws high-resolution temperature and rain
  graphs from several providers at once, and answers whether an afternoon

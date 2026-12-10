@@ -78,7 +78,7 @@ jobs:
           apt-get install -y --no-install-recommends \
             git ca-certificates make g++ pkgconf python3 \
             qt6-base-dev qt6-base-dev-tools qt6-positioning-dev libgl-dev \
-            libqt6sql6-sqlite
+            libqt6sql6-sqlite fonts-dejavu-mono
 
       # **With its submodules**: monocypher signs and verifies the published
       # archive. The Makefile would fetch it, but git refuses this checkout

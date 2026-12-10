@@ -154,12 +154,14 @@ Needs Qt 6 -- widgets, network, sql and positioning -- and a C++17
 compiler. On Debian:
 
     sudo apt-get install -y qt6-base-dev qt6-base-dev-tools \
-        qt6-positioning-dev libgl-dev pkg-config libqt6sql6-sqlite
+        qt6-positioning-dev libgl-dev pkg-config libqt6sql6-sqlite \
+        fonts-dejavu-mono
 
-The last of those is a **run time** dependency rather than a build one:
-the SQLite driver is loaded rather than linked, so it appears in no ELF
+The last two are **run time** dependencies rather than build ones. The
+SQLite driver is loaded rather than linked, so it appears in no ELF
 header, nothing in a successful build mentions it, and without it the
-archive cannot be opened at all. `debian/control` names it under
+archive cannot be opened at all. The font is what `--tui` measures its
+character grid from, whatever the terminal itself draws with. `debian/control` names it under
 `Depends` for the same reason.
 
 This line said "widgets and network" until CI needed the list written

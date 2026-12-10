@@ -3007,9 +3007,10 @@ which at two dots to a cell would be the line.
 the wheel's and the double click's alone, and a terminal may have no
 mouse.
 
-**Seen** in tmux at 80 by 24 and up, and in kitty 0.41 with dark and light
-grounds, on live data from vibes.se. Not seen: sixel, iTerm2, or a
-terminal of sixteen colours.
+**Seen** in tmux at 80 by 24 and up, in kitty 0.41 with dark and light
+grounds, and in xterm as a VT340 for sixel, on live data from vibes.se.
+In sixel's palette the rain chance is grey rather than blue. Not seen:
+iTerm2, or a terminal of sixteen colours.
 
 ### 4.4.1 What the terminal's own ground decides
 
@@ -3056,6 +3057,11 @@ the program to run there, and a view a packaged build does not have is
 one nobody runs. The
 applet grew from 765,040 to 1,381,632 bytes for it, stripped, at -Os
 (2026-12-10); `TUI=no` is there for whoever would rather not.
+
+**It needs a monospace font on the machine it runs on**, which a server
+reached over ssh may not have: qtty measures its grid from DejaVu Sans
+Mono and aborts, saying so, where there is none. The package recommends
+`fonts-dejavu-mono`, and the build and CI install it for the tests.
 
 **The objects depend on the vendored headers, which took saying.** qmake
 recorded `~/src/qtty`'s, beside this tree, while the compiler read the
@@ -18459,8 +18465,8 @@ Note 9 with a service on (sec 9.2); `hull tag -d` of the two
 `bbq-boot-*` images (sec 15.12.5), refused to this session; whether
 `VERSION` moves past 0.1.0, since the APK's versionCode is still 100.
 
-**New and not designed:** bbq-predictor in qtty, both a graphics view
-and a text view (sec 9.2).
+**Built since, 2026-12-10:** bbq-predictor in a terminal, through qtty,
+with a graphics view and a text view (sec 4.4).
 
 
 ## 16.135 A finger's readout was 34 pixels left of the finger
