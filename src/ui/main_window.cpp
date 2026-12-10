@@ -17,6 +17,7 @@
 #include <QComboBox>
 #include <QSignalBlocker>
 #include <QSlider>
+#include <QStyleHints>
 #include <QToolButton>
 #include <QGridLayout>
 #include <QResizeEvent>
@@ -605,7 +606,25 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 		    state == Qt::ApplicationSuspended) {
 			m_feed->history().checkpoint();
 		}
+
+		/*
+		 * And the theme, on coming back: a desktop that only writes its
+		 * colours to a file announces nothing when they change.
+		 */
+		if (state == Qt::ApplicationActive) {
+			follow_scheme();
+		}
 	});
+
+	/*
+	 * NIGHT FALLS WHILE THE WINDOW IS OPEN (sec 10.4.1). The device's
+	 * answer was asked for once, at the start, and the palette stated
+	 * from it, so the phone went dark around a white graph. Android does
+	 * not restart the activity for it either: uiMode is in the
+	 * manifest's configChanges.
+	 */
+	connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this,
+	        [this]() { follow_scheme(); });
 
 	connect(m_feed, &bbq_wu_feed::updated, this, [this]() {
 		m_graph->set_composite(m_feed->composite());
@@ -1297,7 +1316,20 @@ void bbq_main_window::begin(const QString &station_id, const QString &geocode) {
 	bbq_schedule_background_fetch();
 }
 
+void bbq_main_window::follow_scheme() {
+	if (m_theme == bbq_theme::automatic && bbq_theme_scheme(m_theme) != m_scheme) {
+		apply_theme(m_theme);
+	}
+}
+
 void bbq_main_window::apply_theme(bbq_theme theme) {
+	/*
+	 * First, because applying an override makes Qt announce a change,
+	 * and follow_scheme() must find the new choice and not the old one.
+	 */
+	m_theme = theme;
+	m_scheme = bbq_theme_scheme(theme);
+
 	/*
 	 * The whole application, not only the graph. A dark plot inside a
 	 * light window is worse than either, and the controls are what the

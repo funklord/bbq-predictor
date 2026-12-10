@@ -14,6 +14,7 @@
 #include <QNetworkProxy>
 #include <QStandardPaths>
 #include <QLabel>
+#include <QStyleHints>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QWheelEvent>
@@ -69,6 +70,7 @@ class test_window : public QObject {
 	Q_OBJECT
 
 private slots:
+	void the_window_follows_the_device_into_the_dark();
 	void initTestCase();
 	void a_fix_is_answered_exactly_once();
 	void the_tray_does_not_call_a_future_stamp_fresh();
@@ -1358,6 +1360,40 @@ void test_window::a_dry_spell_is_not_a_rain_forecast_with_no_skill() {
 	QVERIFY2(wet.contains(QStringLiteral("rain skill")),
 	         qPrintable(QStringLiteral("rain was observed and the skill is "
 	                                   "still not reported: %1").arg(wet)));
+}
+
+/*
+ * Sec 10.4.1: "auto" was answered once, at the start. The device's answer
+ * is stood in for by the terminal's, which outranks it, since the
+ * offscreen platform has no scheme of its own to change.
+ */
+void test_window::the_window_follows_the_device_into_the_dark() {
+	bbq_theme_set_terminal_scheme(Qt::ColorScheme::Light);
+	bbq_main_window window;
+	window.apply_theme(bbq_theme::automatic);
+	const auto is_dark = [&window]() {
+		const QPalette shown = QGuiApplication::palette();
+		const bool controls = shown.color(QPalette::Window).lightness() <
+		                      shown.color(QPalette::WindowText).lightness();
+		const bool plot = window.graph()->palette_colours().background.lightness() < 128;
+		return controls && plot;
+	};
+	QVERIFY(!is_dark());
+
+	bbq_theme_set_terminal_scheme(Qt::ColorScheme::Dark);
+	emit QGuiApplication::styleHints()->colorSchemeChanged(Qt::ColorScheme::Dark);
+	QVERIFY2(is_dark(), "the device went dark and the window did not");
+
+	/* A theme somebody chose is not the device's to change. */
+	window.apply_theme(bbq_theme::dark);
+	bbq_theme_set_terminal_scheme(Qt::ColorScheme::Light);
+	emit QGuiApplication::styleHints()->colorSchemeChanged(Qt::ColorScheme::Light);
+	QVERIFY(is_dark());
+
+	/* And "auto" again takes the answer there is now. */
+	window.apply_theme(bbq_theme::automatic);
+	QVERIFY(!is_dark());
+	bbq_theme_set_terminal_scheme(Qt::ColorScheme::Unknown);
 }
 
 int main(int argc, char *argv[]) {

@@ -93,6 +93,12 @@ public:
 	void set_show_wind(bool show);
 	void apply_theme(bbq_theme theme);
 
+	/*
+	 * Ask the device again and change with it, where the theme is
+	 * automatic and the answer is not the one on screen (sec 10.4.1).
+	 */
+	void follow_scheme();
+
 protected:
 	void showEvent(class QShowEvent *event) override;
 
@@ -252,6 +258,10 @@ private:
 	bbq_locator *m_locator = nullptr;
 	void watch_station(const QString &id);
 	QComboBox *m_theme_box = nullptr;
+
+	/* What was last applied: the choice, and what it came to. */
+	bbq_theme m_theme = bbq_theme::automatic;
+	Qt::ColorScheme m_scheme = Qt::ColorScheme::Unknown;
 };
 
 #endif

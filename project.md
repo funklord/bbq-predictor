@@ -3977,6 +3977,25 @@ Three things were decided while building it:
 - **The whole window follows, not only the graph.** The controls are
   what the eye lands on first on a phone.
 
+### 10.4.1 And it did not follow anything until 2026-12-10
+
+Found by walking this section against the code. "A phone switching to
+dark at sunset" was the reason `auto` unsets the override, and nothing
+listened for the switch: the device was asked once, at the start, and the
+palette stated from that answer stayed. Android does not restart the app
+for it either, since the manifest takes `uiMode` as its own to handle. So
+an app left open was the torch this section was written against.
+
+`follow_scheme()` asks again when Qt announces a change and when the
+program comes back to the front, the second for a desktop that only
+writes its colours to a file. It changes nothing where a theme was chosen
+or the answer is the one on screen.
+
+Measured on an API 34 phone with the app in front, as the plot's and the
+controls' own pixels: night mode turned on left #ffffff and #f2f2f2 as
+they were before the change, and gives #16181a and #1c1e20 after it,
+and the light ones again when it is turned off.
+
 ### 10.5 On mobile there is no frame at all, and the numbers sit on the plot
 
 A gutter is a frame by another name. The left margin and the measured
