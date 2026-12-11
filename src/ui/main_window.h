@@ -112,6 +112,8 @@ protected:
 	 * so nothing else in this window would otherwise notice.
 	 */
 	void resizeEvent(class QResizeEvent *event) override;
+	void keyPressEvent(class QKeyEvent *event) override;
+	bool eventFilter(QObject *watched, QEvent *event) override;
 
 	/* Keep the controls to a fraction of the window (sec 10.8). */
 	void cap_control_height();
@@ -243,7 +245,21 @@ private:
 	/* Power saving is keeping the home-screen widget from updating (sec
 	 * 17.11). Asked again whenever the app comes to the front. */
 	QWidget *m_power_note = nullptr;
+	bool m_held_back = false;
 	void show_power_note(bool held_back);
+
+	/*
+	 * The graph alone (sec 10.10). The way back is a button over the
+	 * graph that a touch or the pointer brings up for a while.
+	 */
+	bool m_graph_only = false;
+	bool m_trouble = false;
+	QPushButton *m_controls_back = nullptr;
+	class QTimer *m_controls_back_timer = nullptr;
+	void set_graph_only(bool on);
+	void show_what_is_wanted();
+	void offer_controls();
+	void place_controls_back();
 	bbq_forecast_graph *m_graph;
 	bbq_wu_feed *m_feed;
 	/*

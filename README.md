@@ -75,7 +75,7 @@ applets that come with GNOME and KDE:
   and turns red when the data behind it is stale; on a phone the
   widget draws the graph and says how old the picture is. The window
   takes a desktop or a phone shape, chosen by the device and
-  overridable.
+  overridable, and **Graph only** puts away everything but the graph.
 
 ## Not there yet
 
@@ -238,8 +238,9 @@ lines of dots, the rain as bars, the grilling hours as an orange rule and
 the controls in text below](doc/screenshot/terminal.svg)
 
 Left and Right step the readout through the samples, `+` and `-` zoom,
-Home goes back to now, Tab reaches the controls and Ctrl-C quits. The
-same keys work in the window.
+Home goes back to now, Tab reaches the controls and Ctrl-C quits. F11
+shows the graph alone and Esc has the controls back. The same keys work
+in the window.
 
 ## Looking at it
 

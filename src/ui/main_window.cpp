@@ -12,6 +12,9 @@
 #include <QJniObject>
 #endif
 
+#include <QAccessible>
+#include <QKeyEvent>
+#include <QTimer>
 #include <QDateTime>
 #include <QCheckBox>
 #include <QAbstractItemView>
@@ -568,14 +571,38 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 		return label;
 	};
 
+	QPushButton *graph_only = new QPushButton(tr("Graph only"), this);
+	graph_only->setToolTip(tr("Hide everything but the graph. Touch the graph, or press "
+	                          "F11 or Esc, to have it back."));
+	connect(graph_only, &QPushButton::clicked, this, [this] {
+		bbq_settings::set_graph_only(true);
+		set_graph_only(true);
+	});
+
+	/* Beside Find and not last: on a phone the last is below the fold. */
 	m_control_items << label_for(tr("Station:"), m_station_box) << m_station_box
-	                << m_pin_box << m_pins_button << m_find_button
+	                << m_pin_box << m_pins_button << m_find_button << graph_only
 	                << label_for(tr("Interpolation:"), method) << method
 	                << label_for(tr("Rounding:"), smoothing) << smoothing
 	                << windows << marks << m_wind_box
 	                << label_for(tr("Steady scale:"), steadiness) << steadiness_item
 	                << label_for(tr("Layout:"), m_layout_box) << m_layout_box
 	                << label_for(tr("Theme:"), m_theme_box) << m_theme_box;
+
+	/* Ours and not the graph's: the widget's picture is the graph with its
+	 * children, and would have had a button in it. */
+	m_controls_back = new QPushButton(tr("Show controls"), this);
+	m_controls_back->setMinimumHeight(bbq_metrics_for(bbq_layout::mobile).control_height);
+	m_controls_back->hide();
+	connect(m_controls_back, &QPushButton::clicked, this, [this] {
+		bbq_settings::set_graph_only(false);
+		set_graph_only(false);
+	});
+	m_controls_back_timer = new QTimer(this);
+	m_controls_back_timer->setSingleShot(true);
+	m_controls_back_timer->setInterval(4000);
+	connect(m_controls_back_timer, &QTimer::timeout, m_controls_back, &QWidget::hide);
+	m_graph->installEventFilter(this);
 
 	QVBoxLayout *layout = new QVBoxLayout(this);
 	m_root_layout = layout;
@@ -654,8 +681,9 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 
 	layout->addWidget(m_control_scroll, 0);
 
-	/* The saved choice, applied before anything is shown. */
+	/* The saved choices, applied before anything is shown. */
 	apply_theme(bbq_theme_resolve(bbq_settings::theme()));
+	set_graph_only(bbq_settings::graph_only());
 
 	/*
 	 * FOLD THE LOG BACK IN WHEN THE APPLET STOPS BEING LOOKED AT
@@ -1413,7 +1441,8 @@ void bbq_main_window::begin(const QString &station_id, const QString &geocode) {
 }
 
 void bbq_main_window::show_power_note(bool held_back) {
-	m_power_note->setVisible(held_back && !bbq_settings::power_note_declined());
+	m_held_back = held_back;
+	show_what_is_wanted();
 }
 
 void bbq_main_window::follow_scheme() {
@@ -1916,6 +1945,93 @@ void bbq_main_window::refresh_status() {
 	}
 
 	m_freshness_label->setText(text);
+
+	m_trouble = !m_last_error.isEmpty() ||
+	            bbq_fetch_is_stale(oldest, QDateTime::currentSecsSinceEpoch());
+	show_what_is_wanted();
+}
+
+void bbq_main_window::set_graph_only(bool on) {
+	m_graph_only = on;
+	show_what_is_wanted();
+	if (on) {
+		m_graph->setFocus();
+		offer_controls();
+	} else {
+		m_controls_back_timer->stop();
+		m_controls_back->hide();
+	}
+}
+
+/*
+ * EVERYTHING BUT THE GRAPH GOES, except that a graph nobody has refreshed
+ * must not look healthy (sec 2.4): the status line is there while something
+ * is wrong, and only then.
+ */
+void bbq_main_window::show_what_is_wanted() {
+	m_control_scroll->setVisible(!m_graph_only);
+	m_verdict->setVisible(!m_graph_only);
+	m_freshness_label->setVisible(!m_graph_only || m_trouble);
+	m_power_note->setVisible(!m_graph_only && m_held_back &&
+	                         !bbq_settings::power_note_declined());
+}
+
+void bbq_main_window::offer_controls() {
+	if (!m_graph_only) {
+		return;
+	}
+	m_controls_back->show();
+	m_controls_back->raise();
+	place_controls_back();
+
+	/* A screen reader cannot find what is not there, and nobody using one
+	 * touches the graph to see what comes up. */
+	if (QAccessible::isActive()) {
+		m_controls_back_timer->stop();
+	} else {
+		m_controls_back_timer->start();
+	}
+}
+
+void bbq_main_window::place_controls_back() {
+	const int gap = 12;
+	m_controls_back->adjustSize();
+	const QRect plot = m_graph->geometry();
+
+	/* Over the far end of the axis' foot, clear of every number. */
+	m_controls_back->move(plot.right() - m_controls_back->width() - gap,
+	                      plot.bottom() - m_controls_back->height() -
+	                              2 * m_graph->fontMetrics().height() - gap);
+}
+
+void bbq_main_window::keyPressEvent(QKeyEvent *event) {
+	const bool leaves = event->key() == Qt::Key_Escape && m_graph_only;
+	if (event->key() != Qt::Key_F11 && !leaves) {
+		QWidget::keyPressEvent(event);
+		return;
+	}
+	const bool on = !m_graph_only;
+	bbq_settings::set_graph_only(on);
+	set_graph_only(on);
+}
+
+bool bbq_main_window::eventFilter(QObject *watched, QEvent *event) {
+	if (watched == m_graph) {
+		switch (event->type()) {
+		case QEvent::MouseMove:
+		case QEvent::MouseButtonPress:
+		case QEvent::TouchBegin:
+			offer_controls();
+			break;
+		case QEvent::Resize:
+		case QEvent::Move:
+			place_controls_back();
+			break;
+		default:
+			break;
+		}
+	}
+	return QWidget::eventFilter(watched, event);
 }
 
 void bbq_main_window::toggle_visibility() {

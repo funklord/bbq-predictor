@@ -63,17 +63,6 @@ bbq_tray_icon::~bbq_tray_icon() {
 
 namespace {
 
-/*
- * How old the oldest band may get before the tray says so.
- *
- * Two hours, which is two missed hourly refreshes -- the slowest band
- * legitimately reaches an hour old between fetches (sec 2.5.1), so
- * anything tighter would cry stale on a working applet. This is the
- * tray's half of sec 2.4: the failure that matters is not an error
- * dialog, it is a graph that keeps looking healthy.
- */
-const qint64 stale_after_s = 2 * 60 * 60;
-
 const QColor ink_fresh(0x1e, 0x1e, 0x1e);
 const QColor ink_stale(0xd5, 0x20, 0x2a);
 
@@ -84,6 +73,17 @@ const QColor ink_stale(0xd5, 0x20, 0x2a);
 const QColor halo(0xf2, 0xf2, 0xf2);
 
 } // namespace
+
+bool bbq_fetch_is_stale(qint64 oldest_utc, qint64 now_utc) {
+	/*
+	 * Two hours, which is two missed hourly refreshes -- the slowest band
+	 * legitimately reaches an hour old between fetches (sec 2.5.1), so
+	 * anything tighter would cry stale on a working applet.
+	 */
+	const qint64 stale_after_s = 2 * 60 * 60;
+
+	return oldest_utc == 0 || now_utc < oldest_utc || now_utc - oldest_utc > stale_after_s;
+}
 
 QString bbq_tray_icon::reading_label(const bbq_composite &composite) {
 	const qint64 now = QDateTime::currentSecsSinceEpoch();
@@ -115,8 +115,7 @@ void bbq_tray_icon::show_state(const bbq_composite &composite,
 	 * the two: the band stall this came from merely stopped working,
 	 * while this reassures.
 	 */
-	const bool stale = oldest == 0 || now < oldest ||
-	                   (now - oldest) > stale_after_s;
+	const bool stale = bbq_fetch_is_stale(oldest, now);
 
 	/*
 	 * The OWNER of this instant, not the finest band covering it

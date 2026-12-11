@@ -16,6 +16,8 @@
 #include <QAbstractItemView>
 #include <QLabel>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QTimer>
 #include <QStyleHints>
 #include <QTemporaryDir>
 #include <QSignalSpy>
@@ -81,6 +83,7 @@ private slots:
 	void a_list_on_a_phone_has_rows_a_finger_can_hit();
 	void a_place_already_chosen_is_not_asked_for();
 	void power_saving_is_mentioned_until_declined();
+	void the_graph_can_have_the_window_to_itself();
 	void a_dialog_keeps_the_keys_when_its_window_is_touched();
 	void initTestCase();
 	void a_fix_is_answered_exactly_once();
@@ -1605,6 +1608,99 @@ void test_window::a_place_already_chosen_is_not_asked_for() {
 	bbq_main_window window;
 	window.begin(QStringLiteral("ITESTPLACE"), QString());
 	QCOMPARE(window.m_verdict->text(), QStringLiteral("No forecast yet."));
+}
+
+void test_window::the_graph_can_have_the_window_to_itself() {
+	QVERIFY(!bbq_settings::graph_only());
+	{
+		bbq_main_window window;
+		window.set_layout(bbq_layout::mobile);
+		window.resize(420, 900);
+		window.show();
+		bbq_series fresh =
+		        bandful(bbq_band::hourly, QDateTime::currentSecsSinceEpoch() - 3600, 90);
+		fresh.set_fetched_utc(QDateTime::currentSecsSinceEpoch() - 60);
+		window.feed()->m_composite.set_series(fresh);
+		window.refresh_status();
+		QVERIFY(window.m_verdict->isVisible());
+		QVERIFY(window.m_control_scroll->isVisible());
+		QVERIFY(!window.m_controls_back->isVisible());
+		window.offer_controls();
+		QVERIFY2(!window.m_controls_back->isVisible(), "a way back to what is not hidden");
+		QTest::qWait(50);
+		const int before = window.m_graph->height();
+
+		QPushButton *chosen = nullptr;
+		for (QPushButton *one : window.findChildren<QPushButton *>()) {
+			chosen = one->text() == QLatin1String("Graph only") ? one : chosen;
+		}
+		QVERIFY(chosen != nullptr);
+		/* Found without scrolling for it. */
+		const QRect shown = window.m_control_scroll->viewport()->rect();
+		QVERIFY(shown.contains(QRect(chosen->mapTo(window.m_control_scroll->viewport(),
+		                                           QPoint(0, 0)),
+		                             chosen->size())));
+		chosen->click();
+		QVERIFY(bbq_settings::graph_only());
+		QTest::qWait(50);
+		QVERIFY(!window.m_verdict->isVisible());
+		QVERIFY(!window.m_control_scroll->isVisible());
+		QVERIFY(!window.m_freshness_label->isVisible());
+		QVERIFY2(window.m_graph->height() > before + 200,
+		         qPrintable(QStringLiteral("%1 of 900").arg(window.m_graph->height())));
+
+		/* The way back is there at first, over the graph, then goes. */
+		QVERIFY(window.m_controls_back->isVisible());
+		QVERIFY(window.m_graph->geometry().contains(window.m_controls_back->geometry()));
+		window.m_controls_back_timer->setInterval(1);
+		window.offer_controls();
+		QTRY_VERIFY(!window.m_controls_back->isVisible());
+		window.m_controls_back_timer->setInterval(60000);
+		QTest::mouseClick(window.m_graph, Qt::LeftButton);
+		QVERIFY2(window.m_controls_back->isVisible(), "a touch did not bring it up");
+
+		/* Turning the phone changes none of it. */
+		window.set_layout(bbq_layout::mobile);
+		window.resize(900, 420);
+		QTest::qWait(50);
+		QVERIFY(!window.m_control_scroll->isVisible());
+		QVERIFY(window.m_graph->geometry().contains(window.m_controls_back->geometry()));
+
+		/* A graph nothing has refreshed does not look healthy here either. */
+		window.m_last_error = QStringLiteral("offline");
+		window.refresh_status();
+		QVERIFY(window.m_freshness_label->isVisible());
+		window.m_last_error.clear();
+		window.refresh_status();
+		QVERIFY(!window.m_freshness_label->isVisible());
+		fresh.set_fetched_utc(QDateTime::currentSecsSinceEpoch() - 3 * 3600);
+		window.feed()->m_composite.set_series(fresh);
+		window.refresh_status();
+		QVERIFY(window.m_freshness_label->isVisible());
+	}
+
+	/* Kept for the next start, and the button undoes it. */
+	{
+		bbq_main_window window;
+		window.show();
+		QVERIFY(!window.m_control_scroll->isVisible());
+		QVERIFY(window.m_controls_back->isVisible());
+		window.m_controls_back->click();
+		QVERIFY(window.m_control_scroll->isVisible());
+		QVERIFY(window.m_verdict->isVisible());
+		QVERIFY(!window.m_controls_back->isVisible());
+		QVERIFY(!bbq_settings::graph_only());
+
+		/* And by keyboard; Esc only ever leaves. */
+		QTest::keyClick(window.m_graph, Qt::Key_Escape);
+		QVERIFY(!bbq_settings::graph_only());
+		QTest::keyClick(window.m_graph, Qt::Key_F11);
+		QVERIFY(bbq_settings::graph_only());
+		QVERIFY(!window.m_control_scroll->isVisible());
+		QTest::keyClick(window.m_graph, Qt::Key_Escape);
+		QVERIFY(!bbq_settings::graph_only());
+		QVERIFY(window.m_control_scroll->isVisible());
+	}
 }
 
 void test_window::power_saving_is_mentioned_until_declined() {

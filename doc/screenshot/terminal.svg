@@ -160,8 +160,8 @@
 <text x="576.81" y="409" textLength="42.15" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#c6c6c6">05:00</text>
 <text x="661.11" y="409" textLength="42.15" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#c6c6c6">08:00</text>
 <text x="12.00" y="425" textLength="834.57" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d4d4d4">                                                                       Oldest band fetched 13:58:00</text>
-<text x="12.00" y="441" textLength="809.28" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d4d4d4"> Station: [station… ▾] [ ] Pin  &lt;Pin others...&gt;  &lt;Find...&gt;  Interpolation: [Default (Akima)   ▾]</text>
-<text x="12.00" y="457" textLength="783.99" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d4d4d4"> Rounding: [Default (30 min)  ▾] [x] Grill windows  [x] Mark samples  [ ] Wind  Steady scale:</text>
-<text x="12.00" y="473" textLength="497.37" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d4d4d4"> ────●──── [Default] Layout: [Auto     ▾] Theme: [Dark   ▾]</text>
+<text x="12.00" y="441" textLength="741.84" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d4d4d4"> Station: [station… ▾] [ ] Pin  &lt;Pin others...&gt;  &lt;Find...&gt;  &lt;Graph only&gt;  Interpolation:</text>
+<text x="12.00" y="457" textLength="758.70" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d4d4d4"> [Default (Akima)   ▾] Rounding: [Default (30 min)  ▾] [x] Grill windows  [x] Mark samples</text>
+<text x="12.00" y="473" textLength="699.69" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="#d4d4d4"> [ ] Wind  Steady scale: ────●──── [Default] Layout: [Auto     ▾] Theme: [Dark   ▾]</text>
 </g>
 </svg>

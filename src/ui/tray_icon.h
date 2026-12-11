@@ -9,6 +9,13 @@ class QIcon;
 class QMenu;
 
 /*
+ * Whether the oldest band is too old to be shown without a word (project.md
+ * sec 2.4): the failure that matters is not an error, it is a graph that
+ * keeps looking healthy. The tray's red, and the graph-only view's line.
+ */
+bool bbq_fetch_is_stale(qint64 oldest_utc, qint64 now_utc);
+
+/*
  * The systray half of the applet (project.md sec 0, sec 4).
  *
  * A caveat lives here rather than in a commit message, because it decides

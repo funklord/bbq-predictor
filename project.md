@@ -4286,6 +4286,31 @@ height, in the drop-downs, in "Pin others..." and in the towns Find asks
 about. The chosen row was black on dark blue as well: the light palette
 named no highlight, so Android's came through beside our ink.
 
+### 10.10 The graph can have the window to itself
+
+Asked for by the holder 2026-12-11: hide the choices and show only the
+graph. "Graph only", beside Find, hides the controls, the line about
+grilling and the status line; on a 412 by 900 phone the plot goes from
+half the height to nearly all of it. It is remembered, as
+`graph_only=yes`, and the key goes when it is turned off.
+
+**The way back is a button over the graph, and only for a while.** A
+touch, or the pointer moving, brings up "Show controls" for four seconds,
+as a video player does, and it is there once when the view begins. A
+button that stays would be the one thing in the picture that is not the
+graph. F11 turns the view on and off, Esc ends it. With a screen reader on
+it stays, since nobody using one touches the graph to see what comes up.
+Android's Back does not end it: the view is kept between starts, so for
+whoever lives in it Back would always cost one press more to leave.
+
+**One thing comes back by itself: the status line, while something is
+wrong.** A refresh that failed, or data two hours old, is sec 2.4's graph
+that keeps looking healthy, and this view would otherwise be the best
+place for it. The two hours are the tray's, now in `bbq_fetch_is_stale`.
+
+The button belongs to the window and not to the graph, whose children are
+drawn into the home-screen widget's picture.
+
 ## 11. Android
 
 The build is wired and harmonized. **It does not complete on this

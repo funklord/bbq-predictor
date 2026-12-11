@@ -40,6 +40,7 @@ const char *const key_theme = "theme";
 const char *const key_server_hosts = "server_hosts";
 const char *const key_steadiness = "graph/scale_steadiness";
 const char *const key_power_note = "power_note";
+const char *const key_graph_only = "graph_only";
 
 } // namespace
 
@@ -221,4 +222,16 @@ bool bbq_settings::power_note_declined() {
 
 void bbq_settings::decline_power_note() {
 	open().setValue(QString::fromLatin1(key_power_note), QStringLiteral("no"));
+}
+
+bool bbq_settings::graph_only() {
+	return open().value(QString::fromLatin1(key_graph_only)).toString() == QLatin1String("yes");
+}
+
+void bbq_settings::set_graph_only(bool on) {
+	if (on) {
+		open().setValue(QString::fromLatin1(key_graph_only), QStringLiteral("yes"));
+	} else {
+		open().remove(QString::fromLatin1(key_graph_only));
+	}
 }

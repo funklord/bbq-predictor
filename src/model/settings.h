@@ -41,6 +41,11 @@ public:
 	static bool power_note_declined();
 	static void decline_power_note();
 
+	/* The graph alone, with everything round it put away (sec 10.10). In
+	 * the file only while it is chosen. */
+	static bool graph_only();
+	static void set_graph_only(bool on);
+
 	/*
 	 * The geocode DERIVED from that station, cached (sec 2.6.7.2).
 	 *
