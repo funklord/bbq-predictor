@@ -18792,7 +18792,8 @@ that number, which differs only in the applet's icons.
 **The Fold** runs the aef1ded build since 2026-11-24 21:41, station
 IJOHAN69, its data kept. It has not yet done a round from the server or
 scheduled its background job, because it was asleep when launched.
-**Next:** the holder opens the app on mobile data for a minute; then
+**Next** (answered 2026-12-11 in sec 16.138: the path works from the
+internet, and the phone denies the app mobile data): the holder opens the app on mobile data for a minute; then
 read its archive over adb (`run-as se.vibes.bbq_predictor`) for
 `head/IJOHAN69` in `server_state` and rows in `server_month`. That is
 the proof of access from the internet, and it schedules the widget's
@@ -18865,3 +18866,35 @@ since nearly every picture comes from the fetch.
 Android is asked for the density instead, `getDisplayMetrics().density`,
 and the larger of the two is used. Seen on the API 33 emulator: 272 by
 462 before, and at 2.625 times that after, the labels sharp.
+
+## 16.138 vibes.se answers from the internet; the Fold denies the app mobile data
+
+Measured 2026-12-11 with the holder's word ("open on mobile data"), the
+Fold running 0.80. It answers sec 16.134's **Next**, in two halves.
+
+**The path works.** With the phone's Wi-Fi off by a script run on the
+phone (`svc wifi disable`, then on again 90 s later), its route was
+`rmnet_data0`, and `nc vibes.se 7227` from its shell connected; a
+capture on dl180g6-01 (`tcpdump` of SYNs to 7227, no payload) saw it
+arrive from 90.129.212.225, a carrier's address, through the router's
+forward. Port 443 is refused, as sec 16.134 said. From the LAN,
+vibes.se:7227 connects too.
+
+**The app never used it on cellular.** Started fresh twice on mobile
+data, it opened no connection to 7227 (the same capture, and a socket
+watch before it). Android's own record says why: `dumpsys connectivity`
+shows the app's uid unblocked on the cellular network one second after
+start, then `BLOCKED ... on netId 141: 80` five seconds later, while in
+front, and `c0` after. In Android 15's reasons 0x80 is OEM_DENY and 0x40
+APP_BACKGROUND: Samsung's per-app rule cut the app off mobile data. The
+shell's connection was not subject to it. Which of the phone's settings
+does it -- the app's "Allow mobile data" or its battery mode,
+Restricted, which sec 17.11's note already asks the holder to lift -- is
+not shown by the dump, and is the holder's to change: Settings, Apps,
+bbq-predictor, Mobile data, and Battery, Unrestricted.
+
+**Nothing in the app is at fault here**, and its server state was
+healthy throughout (last success 17:49:28 on Wi-Fi, no outage). It
+cannot tell "the phone forbids me mobile data" from "no network", so
+on cellular it says what it says with no network at all; whether it
+should say more is not decided.
