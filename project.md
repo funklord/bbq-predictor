@@ -3055,17 +3055,22 @@ The inks are lifted to 4.5:1 against the palette's ground. In 256 colours
 the temperature's red became #af0000, at 2.4:1 on near-black, and a dot is
 thinner than the two-pixel line the palette's floor of 3:1 was set for.
 
-### 4.4.2 The picture is at qtty's resolution, not the terminal's
+### 4.4.2 The picture is at the terminal's own resolution
 
-qtty takes every picture to be in its own grid's pixels and scales it to
-the terminal's cell before sending. A picture made at the terminal's
-resolution was therefore scaled twice: in kitty with a cell of 9 by 18
-against the grid's 10 by 19 it stopped a tenth short of its cells, both
-ways. So the graph is sent at the grid's size, which is exact where the
-fonts agree and smoothed where they do not -- softest on a dense screen,
-where the terminal's cell is twice the grid's. Reported to qtty's inbox
-2026-12-10; a picture already the size of its cells would need no
-scaling, and this would then send one.
+The graph is drawn at the widget's size in cells times the cell the
+terminal says it has, so a screen whose cell is twice qtty's grid's gets
+twice the detail and nothing is resampled on the way.
+
+**It was at the grid's size until 2026-12-11.** qtty took every picture
+to be in its grid's pixels and scaled it to the terminal's cell, so one
+made at the terminal's resolution was scaled twice: in kitty with a cell
+of 9 by 18 against the grid's 10 by 19 it stopped a tenth short of its
+cells, both ways. Reported to it, and since its 1b1fcfa it scales by the
+rectangle a picture is drawn into, which here is the whole graph.
+
+The cell comes from the terminal, and sizes an allocation, so one under
+4 pixels or over six times the grid's is not believed and the grid's size
+is used, as it is before the terminal has answered.
 
 ### 4.4.3 The README's pictures
 

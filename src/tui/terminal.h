@@ -34,8 +34,11 @@ class bbq_terminal_graph : public bbq_text_graph {
 public:
 	explicit bbq_terminal_graph(bbq_tui_graph wanted, QWidget *parent = nullptr);
 
-	/* The painted graph as a picture. Null for an empty widget. */
-	QImage picture();
+	/*
+	 * The painted graph as a picture, for a terminal whose cell is this
+	 * many pixels. Null for an empty widget.
+	 */
+	QImage picture(QSize terminal_cell);
 
 	/*
 	 * A theme chosen against the terminal's own takes its ground along,

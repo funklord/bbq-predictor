@@ -60,21 +60,31 @@ void bbq_terminal_graph::set_theme(bbq_theme theme) {
 }
 
 /*
- * AT THE SIZE OF THE WIDGET, in the pixels of qtty's grid, and not at
- * the terminal's own resolution. qtty takes every picture to be in its
- * grid's pixels and scales it to the terminal's before sending, so one
- * made at the terminal's was scaled twice: with a cell of 9 by 18
- * against the grid's 10 by 19 it stopped a tenth short of its cells.
- * Exact where the two agree and smoothed where they do not; a sharper
- * one waits on qtty (sec 4.4.2).
+ * AT THE TERMINAL'S OWN RESOLUTION: the widget's size in cells, times the
+ * cell the terminal says it has, so every pixel sent is one that was
+ * drawn (sec 4.4.2). qtty scales a picture by the rectangle it is drawn
+ * into, so paintEvent drawing this into rect() leaves it alone.
+ *
+ * The grid's size where the terminal has not said, and where what it said
+ * is no cell anybody reads: the answer comes from outside, and it sizes
+ * an allocation.
  */
-QImage bbq_terminal_graph::picture() {
+QImage bbq_terminal_graph::picture(QSize terminal_cell) {
 	if (width() <= 0 || height() <= 0) {
 		return QImage();
 	}
-	QImage image(size(), QImage::Format_ARGB32_Premultiplied);
+	const QSize cell = bbq_tui_cell();
+	const bool believed = terminal_cell.width() >= 4 && terminal_cell.height() >= 4 &&
+	                      terminal_cell.width() <= 6 * cell.width() &&
+	                      terminal_cell.height() <= 6 * cell.height();
+	const double across = believed ? double(terminal_cell.width()) / cell.width() : 1.0;
+	const double down = believed ? double(terminal_cell.height()) / cell.height() : 1.0;
+
+	QImage image(qRound(width() * across), qRound(height() * down),
+	             QImage::Format_ARGB32_Premultiplied);
 	image.fill(Qt::transparent);
 	QPainter painter(&image);
+	painter.scale(across, down);
 	painter.setFont(font());
 	paint_graph(painter, rect());
 	return image;
@@ -101,7 +111,7 @@ void bbq_terminal_graph::paintEvent(QPaintEvent *event) {
 		return;
 	}
 
-	const QImage now = picture();
+	const QImage now = picture(Qtty::capabilities().cell_px);
 	if (now.isNull()) {
 		return;
 	}

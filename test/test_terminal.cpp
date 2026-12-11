@@ -53,7 +53,7 @@ private slots:
 	void characters_reach_the_cells_they_were_drawn_for();
 	void a_picture_is_placed_over_the_whole_graph();
 	void the_same_picture_is_sent_once();
-	void the_picture_is_in_the_grids_own_pixels();
+	void the_picture_is_in_the_terminals_own_pixels();
 	void a_chosen_theme_brings_its_own_ground();
 	void no_pictures_where_none_can_be_shown();
 };
@@ -129,14 +129,41 @@ void test_terminal::the_same_picture_is_sent_once() {
 }
 
 /*
- * qtty scales what it is given from its grid's pixels to the terminal's,
- * so a picture of any other size would not fill the cells it is for.
+ * Drawn at the terminal's resolution and not enlarged to it: an enlarged
+ * picture has no edge narrower than the enlargement, and a drawn one has
+ * its thin lines at the width they were asked for.
  */
-void test_terminal::the_picture_is_in_the_grids_own_pixels() {
+void test_terminal::the_picture_is_in_the_terminals_own_pixels() {
 	bbq_terminal_graph graph(bbq_tui_graph::pixels);
 	QVector<Qtty::CellImage> pictures;
 	drawn(graph, &pictures);
-	QCOMPARE(pictures.first().pixmap.size(), Qtty::GridMetrics::cells(80, 24));
+
+	/* None is being driven here, so the grid's own size is what is sent. */
+	const QSize grid = Qtty::GridMetrics::cells(80, 24);
+	QCOMPARE(pictures.first().pixmap.size(), grid);
+
+	/* And it is placed by the rectangle it fills, which is what scales it. */
+	QCOMPARE(pictures.first().cell_rect, QRect(0, 0, 80, 24));
+
+	const QSize cell = bbq_tui_cell();
+	const QImage plain = graph.picture(QSize());
+	const QImage dense = graph.picture(cell * 2);
+	QCOMPARE(plain.size(), grid);
+	QCOMPARE(dense.size(), grid * 2);
+	QCOMPARE(graph.picture(QSize(9, 18)).size(), QSize(80 * 9, 24 * 18));
+	const QImage enlarged = plain.scaled(dense.size());
+	int finer = 0;
+	for (int y = 0; y < dense.height(); ++y) {
+		for (int x = 0; x + 1 < dense.width(); x += 2) {
+			finer += dense.pixel(x, y) != dense.pixel(x + 1, y) ? 1 : 0;
+			QCOMPARE(enlarged.pixel(x, y), enlarged.pixel(x + 1, y));
+		}
+	}
+	QVERIFY2(finer > 1000, qPrintable(QString::number(finer)));
+
+	/* An answer that is no cell anybody reads is not believed. */
+	QCOMPARE(graph.picture(QSize(1, 1)).size(), grid);
+	QCOMPARE(graph.picture(QSize(30000, 30000)).size(), grid);
 }
 
 void test_terminal::a_chosen_theme_brings_its_own_ground() {
