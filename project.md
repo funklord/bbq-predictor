@@ -18893,8 +18893,15 @@ Restricted, which sec 17.11's note already asks the holder to lift -- is
 not shown by the dump, and is the holder's to change: Settings, Apps,
 bbq-predictor, Mobile data, and Battery, Unrestricted.
 
-**Nothing in the app is at fault here**, and its server state was
-healthy throughout (last success 17:49:28 on Wi-Fi, no outage). It
-cannot tell "the phone forbids me mobile data" from "no network", so
-on cellular it says what it says with no network at all; whether it
-should say more is not decided.
+**Nothing in the app was at fault**, and its server state was healthy
+throughout (last success 17:49:28 on Wi-Fi, no outage). But it could not
+tell "the phone forbids me mobile data" from "no network", so on cellular
+it said what it says with no network at all, and a stale graph with a
+request's error is all a user would see. Decided from the aims (a graph
+that is old must not look healthy, sec 2.4, and must say why where it
+can): after a failed fetch the status line asks Android, and where the
+app's network is BLOCKED it says the phone does not let the app use
+mobile data, and where that is allowed. `getActiveNetworkInfo()`'s
+BLOCKED is the question: deprecated, and the one place Android tells the
+asking app, since `getActiveNetwork()` answers a blocked app with null,
+the same as no network. Asked only after a failure, never to guess one.

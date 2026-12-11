@@ -10,10 +10,13 @@
 
 #include "graph/interpolate.h"
 #include "ui/layout.h"
+#include "ui/widget_picture.h"
 #include "model/grill.h"
 #include "store/history.h"
 
 #include <QTimeZone>
+
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -246,6 +249,9 @@ private:
 	 * 17.11). Asked again whenever the app comes to the front. */
 	QWidget *m_power_note = nullptr;
 	bool m_held_back = false;
+
+	/* Asked after a failed fetch (sec 16.138); a seam for the tests. */
+	std::function<bbq_network_block()> m_network_blocked = bbq_network_blocked;
 	void show_power_note(bool held_back);
 
 	/*

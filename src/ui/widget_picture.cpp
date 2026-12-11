@@ -673,6 +673,23 @@ bool bbq_background_held_back() {
 #endif
 }
 
+bbq_network_block bbq_network_blocked() {
+#ifdef Q_OS_ANDROID
+	const QJniObject context = QNativeInterface::QAndroidApplication::context();
+	if (!context.isValid()) {
+		return bbq_network_block::none;
+	}
+	const jint answer = QJniObject::callStaticMethod<jint>(
+	        "se/vibes/bbq_predictor/GraphWidget", "networkBlocked",
+	        "(Landroid/content/Context;)I", context.object());
+	return answer == 1   ? bbq_network_block::mobile
+	       : answer == 2 ? bbq_network_block::other
+	                     : bbq_network_block::none;
+#else
+	return bbq_network_block::none;
+#endif
+}
+
 void bbq_open_app_settings() {
 #ifdef Q_OS_ANDROID
 	const QJniObject context = QNativeInterface::QAndroidApplication::context();

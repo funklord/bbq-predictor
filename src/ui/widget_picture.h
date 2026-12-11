@@ -191,6 +191,14 @@ bool bbq_background_held_back();
 void bbq_open_app_settings();
 
 /*
+ * Whether Android keeps the network from this app while the phone has one
+ * (sec 16.138): none, on mobile data, or on another network. None off
+ * Android, and wherever it cannot be told.
+ */
+enum class bbq_network_block { none, mobile, other };
+bbq_network_block bbq_network_blocked();
+
+/*
  * Tell the job that ran the background fetch that it is done, so Android
  * can end it and its process (sec 17.7). Called by main() once the fetch
  * and the widget's picture are finished. A no-op off Android.

@@ -86,6 +86,7 @@ private slots:
 	void power_saving_is_mentioned_until_declined();
 	void the_graph_can_have_the_window_to_itself();
 	void a_cook_says_what_makes_a_good_afternoon();
+	void a_phone_that_keeps_the_network_from_the_app_is_named();
 	void a_dialog_keeps_the_keys_when_its_window_is_touched();
 	void initTestCase();
 	void a_fix_is_answered_exactly_once();
@@ -1715,6 +1716,39 @@ void test_window::a_cook_says_what_makes_a_good_afternoon() {
 		QCOMPARE(window.m_graph->grill_policy().wind_ruins_kph, built_in.wind_ruins_kph);
 		QCOMPARE(window.m_graph->grill_policy().cold_zero_c, built_in.cold_zero_c);
 	}
+}
+
+/*
+ * A FETCH THE PHONE STOPPED SAYS SO (sec 16.138). The Fold kept mobile
+ * data from the app, and the line gave the request's error, as if there
+ * were no network at all.
+ */
+void test_window::a_phone_that_keeps_the_network_from_the_app_is_named() {
+	bbq_main_window window;
+	window.m_last_error = QStringLiteral("Host vibes.se not found");
+
+	window.m_network_blocked = [] { return bbq_network_block::none; };
+	window.refresh_status();
+	QVERIFY2(window.m_freshness_label->text().contains(QLatin1String("last error: Host")),
+	         qPrintable(window.m_freshness_label->text()));
+
+	window.m_network_blocked = [] { return bbq_network_block::mobile; };
+	window.refresh_status();
+	const QString said = window.m_freshness_label->text();
+	QVERIFY2(said.contains(QLatin1String("does not let this app use mobile data")),
+	         qPrintable(said));
+	QVERIFY2(said.contains(QLatin1String("Mobile data.")), qPrintable(said));
+
+	/* Never asked while nothing failed. */
+	bool asked = false;
+	window.m_network_blocked = [&asked] {
+		asked = true;
+		return bbq_network_block::mobile;
+	};
+	window.m_last_error.clear();
+	window.refresh_status();
+	QVERIFY(!asked);
+	QVERIFY(!window.m_freshness_label->text().contains(QLatin1String("does not let")));
 }
 
 void test_window::the_graph_can_have_the_window_to_itself() {

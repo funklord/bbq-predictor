@@ -1955,8 +1955,23 @@ void bbq_main_window::refresh_status() {
 	}
 
 	if (!m_last_error.isEmpty()) {
-		text += tr("   last error: ");
-		text += m_last_error;
+		/*
+		 * A failure the phone caused says so, and where it is allowed
+		 * (sec 16.138): the Fold kept mobile data from this app, and all
+		 * the line said was the request's error, as if there were no
+		 * network. Asked only after a failure, never to guess one.
+		 */
+		const bbq_network_block blocked = m_network_blocked();
+		if (blocked == bbq_network_block::mobile) {
+			text += tr("   The phone does not let this app use mobile data: "
+			           "Settings, Apps, bbq-predictor, Mobile data.");
+		} else if (blocked == bbq_network_block::other) {
+			text += tr("   The phone does not let this app use the network: "
+			           "Settings, Apps, bbq-predictor.");
+		} else {
+			text += tr("   last error: ");
+			text += m_last_error;
+		}
 	}
 
 	m_freshness_label->setText(text);

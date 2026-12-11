@@ -10,6 +10,8 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.PowerManager;
@@ -145,6 +147,33 @@ public class GraphWidget extends AppWidgetProvider {
 		return power != null && power.isPowerSaveMode()
 		        && !power.isIgnoringBatteryOptimizations(context.getPackageName())
 		        && anyPlaced(context);
+	}
+
+	/*
+	 * Whether Android is keeping the network from this app while the phone
+	 * has one (project.md sec 16.138): a per-app "Mobile data" switch, the
+	 * battery mode, data saver. 1 on mobile data, 2 on another network,
+	 * 0 when it is not, or when that cannot be told.
+	 *
+	 * NetworkInfo is deprecated, and it is still where Android says
+	 * BLOCKED for the asking app: getActiveNetwork() answers null for a
+	 * blocked app, which reads the same as no network at all.
+	 */
+	@SuppressWarnings("deprecation")
+	public static int networkBlocked(Context context) {
+		if (context == null) {
+			return 0;
+		}
+		ConnectivityManager connectivity = (ConnectivityManager)
+		        context.getSystemService(Context.CONNECTIVITY_SERVICE);
+		if (connectivity == null) {
+			return 0;
+		}
+		NetworkInfo info = connectivity.getActiveNetworkInfo();
+		if (info == null || info.getDetailedState() != NetworkInfo.DetailedState.BLOCKED) {
+			return 0;
+		}
+		return info.getType() == ConnectivityManager.TYPE_MOBILE ? 1 : 2;
 	}
 
 	/* This app's page in Android's settings, where Battery is. */
