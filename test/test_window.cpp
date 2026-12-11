@@ -77,6 +77,8 @@ class test_window : public QObject {
 private slots:
 	void the_window_follows_the_device_into_the_dark();
 	void back_closes_what_is_open_before_it_leaves();
+	void a_list_on_a_phone_has_rows_a_finger_can_hit();
+	void a_place_already_chosen_is_not_asked_for();
 	void a_dialog_keeps_the_keys_when_its_window_is_touched();
 	void initTestCase();
 	void a_fix_is_answered_exactly_once();
@@ -1559,6 +1561,47 @@ void test_window::the_window_follows_the_device_into_the_dark() {
  * press of the button twice over. What it returns is what decides whether
  * Qt puts the app in the background.
  */
+void test_window::a_list_on_a_phone_has_rows_a_finger_can_hit() {
+	bbq_main_window window;
+	const auto shortest = [&window]() {
+		int least = 1000;
+		for (const QComboBox *box : window.findChildren<QComboBox *>()) {
+			if (box->count() > 0) {
+				least = qMin(least, box->view()->sizeHintForRow(0));
+			}
+		}
+		return least;
+	};
+	window.set_layout(bbq_layout::desktop);
+	const int before = shortest();
+	QVERIFY2(before > 0 && before < 40, qPrintable(QString::number(before)));
+	window.set_layout(bbq_layout::mobile);
+	QCOMPARE(shortest(), bbq_metrics_for(bbq_layout::mobile).control_height);
+	window.set_layout(bbq_layout::mobile);
+	QCOMPARE(shortest(), bbq_metrics_for(bbq_layout::mobile).control_height);
+	window.set_layout(bbq_layout::desktop);
+	QVERIFY(shortest() < 40);
+
+	/* And the chosen one can be read, in both schemes. */
+	for (const bbq_theme theme : {bbq_theme::light, bbq_theme::dark}) {
+		bbq_theme_apply(theme);
+		const QPalette shown = QGuiApplication::palette();
+		QVERIFY(shown.color(QPalette::HighlightedText).lightness() -
+		                shown.color(QPalette::Highlight).lightness() > 100);
+		/* Ours, and not what the platform had: Android's were black
+		 * on dark blue, and a desktop's are fine. */
+		QVERIFY(shown.isBrushSet(QPalette::Active, QPalette::Highlight));
+		QVERIFY(shown.isBrushSet(QPalette::Active, QPalette::HighlightedText));
+	}
+	bbq_theme_apply(bbq_theme::automatic);
+}
+
+void test_window::a_place_already_chosen_is_not_asked_for() {
+	bbq_main_window window;
+	window.begin(QStringLiteral("ITESTPLACE"), QString());
+	QCOMPARE(window.m_verdict->text(), QStringLiteral("No forecast yet."));
+}
+
 void test_window::back_closes_what_is_open_before_it_leaves() {
 	bbq_main_window window;
 	bbq_back_key back;

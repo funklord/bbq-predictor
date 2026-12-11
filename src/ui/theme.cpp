@@ -133,6 +133,11 @@ QPalette palette_for_scheme(Qt::ColorScheme scheme) {
 		palette.setColor(QPalette::ButtonText, ink);
 		palette.setColor(QPalette::ToolTipBase, QColor(0xff, 0xff, 0xff));
 		palette.setColor(QPalette::ToolTipText, ink);
+
+		/* Left out, Android's own came through: the chosen row of a
+		 * drop-down was black on dark blue. */
+		palette.setColor(QPalette::Highlight, QColor(0x2f, 0x6f, 0xb5));
+		palette.setColor(QPalette::HighlightedText, QColor(0xff, 0xff, 0xff));
 		return palette;
 	}
 

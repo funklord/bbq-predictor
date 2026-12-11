@@ -4278,6 +4278,15 @@ was already handled by `654c9f6`, committed in this tree by another
 session while the reverted attempt was duplicating it -- discovered only
 when a second `resizeEvent` declaration would not compile.
 
+### 10.9 A list's rows are controls too
+
+Seen 2026-12-11 on a virtual phone: every drop-down's box had the 44 dp
+of sec 10.1's table and the rows of its list had 27, the size a pointer
+needs. The entries are what the finger has to hit, so they get the same
+height, in the drop-downs, in "Pin others..." and in the towns Find asks
+about. The chosen row was black on dark blue as well: the light palette
+named no highlight, so Android's came through beside our ink.
+
 ## 11. Android
 
 The build is wired and harmonized. **It does not complete on this

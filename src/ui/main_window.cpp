@@ -14,6 +14,7 @@
 
 #include <QDateTime>
 #include <QCheckBox>
+#include <QAbstractItemView>
 #include <QComboBox>
 #include <QSignalBlocker>
 #include <QSlider>
@@ -25,6 +26,7 @@
 #include <QLabel>
 #include <QInputDialog>
 #include <QListWidget>
+#include <QStyledItemDelegate>
 #include <QDialogButtonBox>
 #include <QDialog>
 #include <QLineEdit>
@@ -84,6 +86,44 @@ QString bbq_smoothing_name(int seconds) {
  * although it is quiet (sec 14.2.2). Each costs a round of requests.
  */
 const size_t stations_tried = 4;
+
+} // namespace
+
+namespace {
+
+/* Rows no lower than a control (project.md sec 10.9). */
+class tall_rows : public QStyledItemDelegate {
+public:
+	tall_rows(int height, QObject *parent) : QStyledItemDelegate(parent), m_height(height) {
+	}
+
+	QSize sizeHint(const QStyleOptionViewItem &option,
+	               const QModelIndex &index) const override {
+		const QSize wanted = QStyledItemDelegate::sizeHint(option, index);
+		return wanted.expandedTo(QSize(0, m_height));
+	}
+
+private:
+	const int m_height;
+};
+
+/*
+ * A drop-down's box was given the height a finger needs and its list was
+ * not: 27 dp a row on a phone, where 44 was asked for.
+ */
+void give_rows_height(QAbstractItemView *view, int height) {
+	QAbstractItemDelegate *before = view->itemDelegate();
+	if (height > 0) {
+		view->setItemDelegate(new tall_rows(height, view));
+	} else if (dynamic_cast<tall_rows *>(before) != nullptr) {
+		view->setItemDelegate(new QStyledItemDelegate(view));
+	} else {
+		return;
+	}
+	if (dynamic_cast<tall_rows *>(before) != nullptr) {
+		delete before;
+	}
+}
 
 } // namespace
 
@@ -760,14 +800,18 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 			names << place.address;
 		}
 
-		bool chose = false;
-		const QString picked = QInputDialog::getItem(
-		        this, tr("Find stations"), tr("Which one?"), names, 0, false,
-		        &chose);
-
-		if (!chose) {
+		QInputDialog which(this);
+		which.setWindowTitle(tr("Find stations"));
+		which.setLabelText(tr("Which one?"));
+		which.setComboBoxItems(names);
+		for (QComboBox *box : which.findChildren<QComboBox *>()) {
+			box->setMinimumHeight(m_metrics.control_height);
+			give_rows_height(box->view(), m_metrics.control_height);
+		}
+		if (which.exec() != QDialog::Accepted) {
 			return;
 		}
+		const QString picked = which.textValue();
 
 		const int index = names.indexOf(picked);
 		if (index < 0) {
@@ -989,6 +1033,9 @@ void bbq_main_window::set_layout(bbq_layout layout) {
 
 	for (QWidget *item : m_control_items) {
 		item->setMinimumHeight(metrics.control_height);
+		if (QComboBox *box = qobject_cast<QComboBox *>(item)) {
+			give_rows_height(box->view(), metrics.control_height);
+		}
 	}
 
 	if (!m_wide_controls) {
@@ -1312,6 +1359,10 @@ void bbq_main_window::begin(const QString &station_id, const QString &geocode) {
 
 		bbq_settings::set_derived_geocode(latitude, longitude);
 	});
+
+	/* Said now that the place is known, and not when the first band lands:
+	 * until then, offline, it asked for a place already chosen. */
+	refresh_status();
 
 	m_feed->refresh();
 	m_feed->start_auto_refresh();
@@ -2075,6 +2126,8 @@ QDialog *bbq_main_window::make_pin_dialog() {
 		item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
 		item->setCheckState(one.pinned ? Qt::Checked : Qt::Unchecked);
 	}
+
+	give_rows_height(list, m_metrics.control_height);
 
 	QDialogButtonBox *buttons = new QDialogButtonBox(
 	        QDialogButtonBox::Ok | QDialogButtonBox::Cancel, dialog);
