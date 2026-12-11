@@ -11,6 +11,7 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Bundle;
+import android.text.format.DateUtils;
 import android.widget.RemoteViews;
 
 import java.io.BufferedReader;
@@ -34,9 +35,13 @@ import java.io.IOException;
  * WHICH MEANS THE PICTURE CAN BE OLD, and that is the whole of what
  * this class has to get right. A stale forecast that looks current is
  * worse than no widget: somebody lights a fire on it. The file's own
- * modification time is the age -- not a timestamp drawn into the image,
- * which would freeze at render time and go on claiming to be fresh --
- * and past a threshold it is said, in words, over the picture.
+ * modification time is the age, and past a threshold it is said, in
+ * words, over the picture.
+ *
+ * AND THE TIME OF THE PICTURE ALWAYS STANDS BESIDE IT, because an age
+ * needs somebody to count it: in power saving Android holds back the
+ * fetch, its network and drawAgain()'s alarm alike, and "Mon 20:40" is
+ * as true then as when it was written (project.md sec 16.136).
  */
 public class GraphWidget extends AppWidgetProvider {
 
@@ -59,6 +64,10 @@ public class GraphWidget extends AppWidgetProvider {
 	 * sky that has moved on.
 	 */
 	private static final long STALE_MS = 20L * 60L * 1000L;
+
+	/* The age line's colours: plain while the picture is current. */
+	private static final int FRESH_INK = 0xffe8eaed;
+	private static final int STALE_INK = 0xffffd400;
 
 	/* The shortest window Android gives an alarm that is not exact. */
 	private static final long WINDOW_MS = 10L * 60L * 1000L;
@@ -412,14 +421,15 @@ public class GraphWidget extends AppWidgetProvider {
 		}
 
 		final long age = System.currentTimeMillis() - picture.lastModified();
-		if (age > STALE_MS) {
-			views.setViewVisibility(R.id.bbq_widget_age,
-			                        android.view.View.VISIBLE);
-			views.setTextViewText(R.id.bbq_widget_age, describe(age));
-		} else {
-			views.setViewVisibility(R.id.bbq_widget_age,
-			                        android.view.View.GONE);
-		}
+		final boolean stale = age > STALE_MS;
+		final String when = DateUtils.formatDateTime(
+		        context, picture.lastModified(),
+		        DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_SHOW_WEEKDAY
+		                | DateUtils.FORMAT_ABBREV_WEEKDAY);
+		views.setViewVisibility(R.id.bbq_widget_age, android.view.View.VISIBLE);
+		views.setTextViewText(R.id.bbq_widget_age,
+		                      stale ? when + ", " + describe(age) : when);
+		views.setTextColor(R.id.bbq_widget_age, stale ? STALE_INK : FRESH_INK);
 
 		manager.updateAppWidget(id, views);
 	}

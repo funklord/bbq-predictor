@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    One image, and two messages that appear only when they are true.
+    One image, the time it was drawn, and a message for when there is
+    none. The time sits in the one corner the graph leaves empty.
 
     The graph carries its own background because the application paints
     it, dark or light, so the picture is legible on any wallpaper
@@ -35,13 +36,15 @@
 
     <TextView
         android:id="@+id/bbq_widget_age"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:gravity="center"
-        android:padding="3dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="6dp"
+        android:layout_marginBottom="3dp"
+        android:paddingStart="5dp"
+        android:paddingEnd="5dp"
         android:background="#e6101214"
-        android:textColor="#ffffd400"
+        android:textColor="#ffe8eaed"
         android:textSize="11sp"
         android:visibility="gone" />
 </FrameLayout>

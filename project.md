@@ -10537,10 +10537,16 @@ sentence asked for was finally run.
 ### 17.10 The widget puts the job back after a restart
 
 Read on the Fold 2026-12-11. Until its restart on 2026-12-08 the job had
-run with the app closed every 10 to 17 minutes of the evening, which
-settles sec 17.7's open question: One UI neither drops nor defers it for
-long. After the restart there was no job at all, and the widget had
-stood still for three days.
+run with the app closed every 7 to 17 minutes of an evening the phone
+was in use. After the restart there was no job at all, and the widget
+had stood still for three days.
+
+**Asleep and in power saving it waits**, which answers sec 17.7's open
+question about One UI. That night, charging, with power saving on, the
+job was due and its network refused (`blocked=APP_BACKGROUND|OEM_DENY`,
+as for 12 other apps). Setting the app's battery use to *Unrestricted*
+in Android's settings is the way round both, and it is the holder's
+choice rather than something to ask every user for.
 
 The job is not persisted, since that needs RECEIVE_BOOT_COMPLETED, and
 this was accepted as costing "a single launch". It costs every fetch
@@ -18685,10 +18691,18 @@ twenty to thirty minutes after the picture.
 Seen on an API 33 emulator, offline and with its clock moved on: "32 min
 old" over the last picture, and the next alarm ten minutes later.
 
+**An alarm was not enough, and the Fold showed it the same night.** Its
+power saving is on and stays on (`mSettingBatterySaverEnabledSticky`),
+and Android then held the alarm back for as long as that lasts, along
+with the network the fetch needs. So the time the picture was drawn now
+stands on the widget always, "Mon 20:40", in the bottom right corner the
+graph leaves empty. It needs nobody to count it. The age joins it, in
+yellow, when Android lets the widget be drawn again.
+
 ## 16.137 The background fetch drew the widget at a third of its pixels
 
 Read off the Fold 2026-12-11: the picture its background fetch had left
-was 337 by 208 pixels, and the open applet's is 885 by 546 (sec 16.34).
+was 337 by 208 pixels, and the open applet's is 885 by 546 (sec 16.33.1).
 The picture is drawn at the graph's device pixel ratio, and the fetch
 runs with no activity, so Qt gives it a screen at 1. The launcher then
 enlarged it 2.6 times, and every label on it was soft -- nearly always,
