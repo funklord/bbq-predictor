@@ -18905,3 +18905,13 @@ mobile data, and where that is allowed. `getActiveNetworkInfo()`'s
 BLOCKED is the question: deprecated, and the one place Android tells the
 asking app, since `getActiveNetwork()` answers a blocked app with null,
 the same as no network. Asked only after a failure, never to guess one.
+
+**Do not turn a phone's Wi-Fi off from a script on the phone.** The
+third such run, 2026-12-11 18:06 (`nohup sh -c "svc wifi disable; ...;
+sleep 60; screencap ...; svc wifi enable" &`), took its 60-second sleep
+in about nine minutes: the screenshot is stamped 18:16, and the phone
+stayed off the LAN until the holder turned Wi-Fi on by hand. Likeliest,
+the backgrounded shell was frozen while the screen was off; the log
+does not say. With the network gone there is no way to reach the phone
+and undo it. Ask the holder to switch networks instead, and capture on
+dl180g6-01 meanwhile.
