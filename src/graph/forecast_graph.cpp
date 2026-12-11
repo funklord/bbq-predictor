@@ -1604,12 +1604,13 @@ const std::vector<bbq_window> &bbq_forecast_graph::grill_windows() const {
 	 * worse the longer it was used.
 	 *
 	 * Nothing about the view enters it, which is what makes caching
-	 * safe: the result is a function of the composite alone, and
-	 * set_composite is the only place that changes.
+	 * safe: the result is a function of the composite and the cook's
+	 * policy, and set_composite and set_grill_policy are the only places
+	 * either changes.
 	 */
 	m_windows = bbq_grill_windows(m_composite, m_composite.zone(),
 	                              m_composite.begin_utc(),
-	                              m_composite.end_utc(), bbq_grill_policy());
+	                              m_composite.end_utc(), m_grill_policy);
 	m_windows_valid = true;
 
 	return m_windows;
@@ -1632,6 +1633,14 @@ void bbq_forecast_graph::set_smoothing(int seconds) {
 
 void bbq_forecast_graph::set_show_windows(bool show) {
 	m_show_windows = show;
+	update();
+}
+
+void bbq_forecast_graph::set_grill_policy(const bbq_grill_policy &policy) {
+	m_grill_policy = policy;
+
+	/* The cache is a function of the composite and of this. */
+	m_windows_valid = false;
 	update();
 }
 

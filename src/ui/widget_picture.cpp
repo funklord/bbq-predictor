@@ -632,6 +632,7 @@ void bbq_write_widget_picture_from(const bbq_composite &composite,
 	graph.set_smoothing(bbq_settings::smoothing().value_or(graph.smoothing()));
 	graph.set_scale_steadiness(
 	        bbq_settings::scale_steadiness().value_or(graph.scale_steadiness()));
+	graph.set_grill_policy(bbq_settings::grill_policy());
 
 	/*
 	 * The application's palette as well as the graph's, as the window

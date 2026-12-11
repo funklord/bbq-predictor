@@ -16,6 +16,7 @@
 #include <QAbstractItemView>
 #include <QLabel>
 #include <QPushButton>
+#include <QDialogButtonBox>
 #include <QScrollArea>
 #include <QTimer>
 #include <QStyleHints>
@@ -84,6 +85,7 @@ private slots:
 	void a_place_already_chosen_is_not_asked_for();
 	void power_saving_is_mentioned_until_declined();
 	void the_graph_can_have_the_window_to_itself();
+	void a_cook_says_what_makes_a_good_afternoon();
 	void a_dialog_keeps_the_keys_when_its_window_is_touched();
 	void initTestCase();
 	void a_fix_is_answered_exactly_once();
@@ -1608,6 +1610,106 @@ void test_window::a_place_already_chosen_is_not_asked_for() {
 	bbq_main_window window;
 	window.begin(QStringLiteral("ITESTPLACE"), QString());
 	QCOMPARE(window.m_verdict->text(), QStringLiteral("No forecast yet."));
+}
+
+/*
+ * WHAT MAKES A GOOD AFTERNOON IS A SETTING (sec 7.6), stored as every
+ * setting is: an untouched OK writes nothing, a value equal to today's
+ * default is kept as a pin, Restore Defaults returns to following, and
+ * the graph and the verdict are judged by what was chosen.
+ */
+void test_window::a_cook_says_what_makes_a_good_afternoon() {
+	for (int i = 0; i < bbq_grill_choice_count; ++i) {
+		bbq_settings::set_grill_choice(static_cast<bbq_grill_choice>(i), std::nullopt);
+	}
+	const auto written = []() {
+		QSettings file(bbq_settings::location(), QSettings::IniFormat);
+		file.beginGroup(QStringLiteral("grill"));
+		QStringList keys = file.childKeys();
+		keys.sort();
+		return keys;
+	};
+	const bbq_grill_policy built_in;
+
+	bbq_main_window window;
+	QCOMPARE(window.m_graph->grill_policy().wind_ruins_kph, built_in.wind_ruins_kph);
+
+	QPushButton *asked = nullptr;
+	for (QPushButton *one : window.findChildren<QPushButton *>()) {
+		asked = one->text() == QLatin1String("Grilling...") ? one : asked;
+	}
+	QVERIFY2(asked != nullptr, "no way to say it");
+
+	const auto boxes_of = [](QDialog *dialog) {
+		return dialog->findChildren<QComboBox *>();
+	};
+	const auto pick = [](QComboBox *box, const QString &text) {
+		const int at = box->findText(text);
+		QVERIFY2(at > 0, qPrintable(text));
+		box->setCurrentIndex(at);
+	};
+
+	{
+		std::unique_ptr<QDialog> dialog(window.make_grill_dialog());
+		const QList<QComboBox *> boxes = boxes_of(dialog.get());
+		QCOMPARE(boxes.size(), bbq_grill_choice_count);
+		for (QComboBox *box : boxes) {
+			QVERIFY2(box->currentText().startsWith(QLatin1String("Default (")),
+			         qPrintable(box->currentText()));
+			QVERIFY(!box->accessibleName().isEmpty());
+		}
+		QCOMPARE(boxes[0]->currentText(), QStringLiteral("Default (25 C)"));
+		QCOMPARE(boxes[5]->currentText(), QStringLiteral("Default (16:00)"));
+		QCOMPARE(boxes[6]->currentText(), QStringLiteral("Default (21:59)"));
+		dialog->accept();
+		QCOMPARE(written(), QStringList());
+	}
+
+	{
+		std::unique_ptr<QDialog> dialog(window.make_grill_dialog());
+		const QList<QComboBox *> boxes = boxes_of(dialog.get());
+		pick(boxes[0], QStringLiteral("25 C"));    /* today's default, chosen */
+		pick(boxes[4], QStringLiteral("20 km/h"));
+		dialog->accept();
+		QCOMPARE(written(), (QStringList{QStringLiteral("warm_enough_c"),
+		                                 QStringLiteral("wind_ruins_kph")}));
+		QCOMPARE(window.m_graph->grill_policy().wind_ruins_kph, 20.0);
+	}
+
+	{
+		/* The pin shows as a number, not as following. */
+		std::unique_ptr<QDialog> dialog(window.make_grill_dialog());
+		const QList<QComboBox *> boxes = boxes_of(dialog.get());
+		QCOMPARE(boxes[0]->currentText(), QStringLiteral("25 C"));
+		QCOMPARE(boxes[4]->currentText(), QStringLiteral("20 km/h"));
+
+		/* Too cold above warm enough gives way to it, in the policy. */
+		pick(boxes[0], QStringLiteral("15 C"));
+		pick(boxes[1], QStringLiteral("20 C"));
+		dialog->accept();
+		QCOMPARE(window.m_graph->grill_policy().warm_enough_c, 15.0);
+		QCOMPARE(window.m_graph->grill_policy().cold_zero_c, 14.0);
+	}
+
+	{
+		/* A value the list does not offer, chosen elsewhere, is kept. */
+		bbq_settings::set_grill_choice(bbq_grill_choice::wind_fine, 17);
+		std::unique_ptr<QDialog> dialog(window.make_grill_dialog());
+		QCOMPARE(boxes_of(dialog.get())[3]->currentText(), QStringLiteral("17 km/h"));
+		dialog->accept();
+		QCOMPARE(bbq_settings::grill_choice(bbq_grill_choice::wind_fine), std::optional<double>(17));
+	}
+
+	{
+		std::unique_ptr<QDialog> dialog(window.make_grill_dialog());
+		QDialogButtonBox *buttons = dialog->findChild<QDialogButtonBox *>();
+		QVERIFY(buttons != nullptr);
+		buttons->button(QDialogButtonBox::RestoreDefaults)->click();
+		dialog->accept();
+		QCOMPARE(written(), QStringList());
+		QCOMPARE(window.m_graph->grill_policy().wind_ruins_kph, built_in.wind_ruins_kph);
+		QCOMPARE(window.m_graph->grill_policy().cold_zero_c, built_in.cold_zero_c);
+	}
 }
 
 void test_window::the_graph_can_have_the_window_to_itself() {

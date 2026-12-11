@@ -257,6 +257,9 @@ private:
 	QPushButton *m_controls_back = nullptr;
 	class QTimer *m_controls_back_timer = nullptr;
 	void set_graph_only(bool on);
+
+	/* What makes a good grilling window, asked (sec 7.6). */
+	class QDialog *make_grill_dialog();
 	void show_what_is_wanted();
 	void offer_controls();
 	void place_controls_back();

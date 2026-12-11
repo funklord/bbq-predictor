@@ -8,6 +8,8 @@
 #include <QVariant>
 #include <QStandardPaths>
 
+#include <cmath>
+
 namespace {
 
 /*
@@ -117,7 +119,58 @@ void choose(const char *key, std::optional<int> value) {
 	open().setValue(QString::fromLatin1(key), *value);
 }
 
+const char *grill_key(bbq_grill_choice choice) {
+	switch (choice) {
+	case bbq_grill_choice::warm_enough:
+		return "grill/warm_enough_c";
+	case bbq_grill_choice::too_cold:
+		return "grill/too_cold_c";
+	case bbq_grill_choice::rain_ruins:
+		return "grill/rain_ruins_mm_h";
+	case bbq_grill_choice::wind_fine:
+		return "grill/wind_fine_kph";
+	case bbq_grill_choice::wind_ruins:
+		return "grill/wind_ruins_kph";
+	case bbq_grill_choice::best_from:
+		return "grill/best_from_hour";
+	case bbq_grill_choice::best_through:
+		return "grill/best_through_hour";
+	case bbq_grill_choice::shortest:
+		return "grill/shortest_hours";
+	}
+	return "grill/unknown";
+}
+
 } // namespace
+
+std::optional<double> bbq_settings::grill_choice(bbq_grill_choice choice) {
+	const QVariant stored = open().value(QString::fromLatin1(grill_key(choice)));
+	bool number = false;
+	const double value = stored.toDouble(&number);
+	if (!stored.isValid() || !number || !std::isfinite(value)) {
+		return std::nullopt;
+	}
+	return value;
+}
+
+void bbq_settings::set_grill_choice(bbq_grill_choice choice, std::optional<double> value) {
+	if (!value) {
+		open().remove(QString::fromLatin1(grill_key(choice)));
+		return;
+	}
+	open().setValue(QString::fromLatin1(grill_key(choice)), *value);
+}
+
+bbq_grill_policy bbq_settings::grill_policy() {
+	bbq_grill_policy policy;
+	for (int i = 0; i < bbq_grill_choice_count; ++i) {
+		const bbq_grill_choice choice = static_cast<bbq_grill_choice>(i);
+		if (const std::optional<double> chosen_value = grill_choice(choice)) {
+			bbq_grill_choice_set(policy, choice, *chosen_value);
+		}
+	}
+	return bbq_grill_policy_whole(policy);
+}
 
 std::optional<int> bbq_settings::interpolation() {
 	return chosen(key_interpolation);

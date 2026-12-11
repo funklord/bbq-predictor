@@ -70,6 +70,39 @@ struct bbq_grill_policy {
 	int preferred_s = 3 * 3600;
 };
 
+/*
+ * The preferences a cook may set (sec 7.6), in the order they are asked.
+ * The rest of the policy -- how much the chance counts, the usable hours
+ * around the best ones, the score worth offering, the length preferred --
+ * stays the built-in's: it is how the score works rather than what
+ * anybody likes.
+ */
+enum class bbq_grill_choice {
+	warm_enough,    /* degrees C */
+	too_cold,       /* degrees C */
+	rain_ruins,     /* mm/h */
+	wind_fine,      /* km/h */
+	wind_ruins,     /* km/h */
+	best_from,      /* local hour, the first that counts */
+	best_through,   /* local hour, the last that counts */
+	shortest,       /* hours */
+};
+
+constexpr int bbq_grill_choice_count = 8;
+
+double bbq_grill_choice_value(const bbq_grill_policy &policy, bbq_grill_choice choice);
+void bbq_grill_choice_set(bbq_grill_policy &policy, bbq_grill_choice choice, double value);
+
+/*
+ * A policy whose parts agree, whatever was chosen for them one at a time:
+ * too cold below warm enough, harmless wind below ruinous, the best hours
+ * in order and inside the usable ones, and the preferred length no shorter
+ * than the shortest. Where two disagree, the one a person sets more often
+ * wins -- warm enough over too cold, ruinous wind over harmless -- and
+ * the other gives way.
+ */
+bbq_grill_policy bbq_grill_policy_whole(bbq_grill_policy policy);
+
 /* A contiguous stretch of weather worth lighting a fire in. */
 struct bbq_window {
 	qint64 start_utc = 0;

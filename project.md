@@ -3682,6 +3682,39 @@ from the last hour any band covers: three days where they are covered,
 nothing did. With no place chosen it says to press Find, in place of an
 error about a station and a geocode that nobody had been asked for.
 
+### 7.6 Another cook can say so
+
+Sec 7.1's table was one cook's answers, and the README listed that as
+not there yet. Since 2026-12-11 "Grilling...", beside "Grill windows",
+asks eight of them: warm enough, too cold, the rain and the wind that
+ruin it, the wind that does no harm, the first and last of the best
+hours, and the shortest window worth offering. The rest -- how much the
+chance counts, the usable hours, the score worth offering, the length
+preferred -- is how the score works rather than what anybody likes, and
+stays built in. A dialog rather than controls, since eight numbers
+changed once a season would crowd the controls touched every day.
+
+**Drop-downs, as every setting here is, and each is a choice or
+nothing** (sec 3.11.7): the first entry is "Default (25 C)", the key
+`grill/<name>` is absent while it is chosen, and only what changed is
+written on OK. Spin boxes were built first and seen on an API 36 phone:
+their arrows were a few millimetres for a finger, and stepping up from
+"Default (25 C)" started at the bottom of the range, 0 C. A list offers
+the steps a cook would tell apart -- a degree, half a millimetre of
+rain, five km/h of wind, an hour -- and a value it does not offer,
+written by hand, is shown and kept. Choices
+are made one at a time, so the policy they make is put in order after
+(`bbq_grill_policy_whole`): too cold gives way to warm enough, harmless
+wind to ruinous, the best hours are put in order and the usable hours
+widened round them, and the preferred length is never below the
+shortest. The graph's shading, the verdict above it and the home-screen
+widget's picture follow the choices.
+
+**The archive's scoring does not** (sec 12.20): a forecast's grilling
+score is kept to be compared over months, and scores taken under
+different preferences would compare nothing. It stays on the built-in
+policy, whose weather half is the part a forecast can get wrong.
+
 ## 8. Licence
 
 **There is none, and that is not an oversight.** A licence is the

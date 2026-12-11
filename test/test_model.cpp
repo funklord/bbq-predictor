@@ -16,6 +16,7 @@ class test_model : public QObject {
 	Q_OBJECT
 
 private slots:
+	void a_cooks_choices_are_made_to_agree();
 	void a_span_is_said_in_units_a_reader_thinks_in();
 	void a_near_neighbour_is_not_zero_kilometres_away();
 	void a_temperature_a_hair_below_freezing_is_not_minus_zero();
@@ -449,6 +450,42 @@ void test_model::radar_does_not_overrule_an_observation() {
 	const bbq_sample resolved = composite.resolved_at(when);
 	QVERIFY(resolved.precip_rate.has_value());
 	QCOMPARE(*resolved.precip_rate, 3.0);
+}
+
+/*
+ * Sec 7.6: choices are made one at a time, so a policy built from them
+ * has to agree with itself whatever order they came in.
+ */
+void test_model::a_cooks_choices_are_made_to_agree() {
+	bbq_grill_policy policy;
+	bbq_grill_choice_set(policy, bbq_grill_choice::too_cold, 30);
+	bbq_grill_choice_set(policy, bbq_grill_choice::wind_fine, 50);
+	bbq_grill_choice_set(policy, bbq_grill_choice::best_from, 22);
+	bbq_grill_choice_set(policy, bbq_grill_choice::best_through, 8);
+	bbq_grill_choice_set(policy, bbq_grill_choice::shortest, 5);
+	policy = bbq_grill_policy_whole(policy);
+
+	QCOMPARE(policy.cold_zero_c, policy.warm_enough_c - 1.0);
+	QCOMPARE(policy.wind_fine_kph, policy.wind_ruins_kph - 1.0);
+	QCOMPARE(policy.prime_from_hour, 8);
+	QCOMPARE(policy.prime_to_hour, 22);
+	QVERIFY(policy.usable_from_hour <= 8 && policy.usable_to_hour >= 22);
+	QCOMPARE(policy.minimum_s, 5 * 3600);
+	QCOMPARE(policy.preferred_s, 5 * 3600);
+
+	/* Read back as set, in the units the dialog asks in. */
+	QCOMPARE(bbq_grill_choice_value(policy, bbq_grill_choice::shortest), 5.0);
+
+	/* An hour out of the day is the day's edge, not an index past it. */
+	bbq_grill_choice_set(policy, bbq_grill_choice::best_through, 30);
+	QCOMPARE(policy.prime_to_hour, 23);
+
+	/* The built-in policy is already whole, so making it so changes nothing. */
+	const bbq_grill_policy built_in;
+	const bbq_grill_policy whole = bbq_grill_policy_whole(built_in);
+	QCOMPARE(whole.cold_zero_c, built_in.cold_zero_c);
+	QCOMPARE(whole.usable_from_hour, built_in.usable_from_hour);
+	QCOMPARE(whole.preferred_s, built_in.preferred_s);
 }
 
 QTEST_APPLESS_MAIN(test_model)

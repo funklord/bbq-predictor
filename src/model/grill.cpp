@@ -3,6 +3,8 @@
 #include <QDateTime>
 
 #include <algorithm>
+#include <cmath>
+#include <utility>
 
 namespace {
 
@@ -248,4 +250,71 @@ std::vector<bbq_window> bbq_grill_windows(const bbq_composite &composite,
 	std::sort(windows.begin(), windows.end(), by_rank);
 
 	return windows;
+}
+
+double bbq_grill_choice_value(const bbq_grill_policy &policy, bbq_grill_choice choice) {
+	switch (choice) {
+	case bbq_grill_choice::warm_enough:
+		return policy.warm_enough_c;
+	case bbq_grill_choice::too_cold:
+		return policy.cold_zero_c;
+	case bbq_grill_choice::rain_ruins:
+		return policy.rain_ruins_mm_h;
+	case bbq_grill_choice::wind_fine:
+		return policy.wind_fine_kph;
+	case bbq_grill_choice::wind_ruins:
+		return policy.wind_ruins_kph;
+	case bbq_grill_choice::best_from:
+		return policy.prime_from_hour;
+	case bbq_grill_choice::best_through:
+		return policy.prime_to_hour;
+	case bbq_grill_choice::shortest:
+		return policy.minimum_s / 3600.0;
+	}
+	return 0.0;
+}
+
+void bbq_grill_choice_set(bbq_grill_policy &policy, bbq_grill_choice choice, double value) {
+	switch (choice) {
+	case bbq_grill_choice::warm_enough:
+		policy.warm_enough_c = value;
+		break;
+	case bbq_grill_choice::too_cold:
+		policy.cold_zero_c = value;
+		break;
+	case bbq_grill_choice::rain_ruins:
+		policy.rain_ruins_mm_h = std::max(0.1, value);
+		break;
+	case bbq_grill_choice::wind_fine:
+		policy.wind_fine_kph = std::max(0.0, value);
+		break;
+	case bbq_grill_choice::wind_ruins:
+		policy.wind_ruins_kph = std::max(1.0, value);
+		break;
+	case bbq_grill_choice::best_from:
+		policy.prime_from_hour = std::max(0, std::min(23, static_cast<int>(std::lround(value))));
+		break;
+	case bbq_grill_choice::best_through:
+		policy.prime_to_hour = std::max(0, std::min(23, static_cast<int>(std::lround(value))));
+		break;
+	case bbq_grill_choice::shortest:
+		policy.minimum_s = static_cast<int>(std::lround(std::max(0.5, value) * 3600.0));
+		break;
+	}
+}
+
+bbq_grill_policy bbq_grill_policy_whole(bbq_grill_policy policy) {
+	if (policy.cold_zero_c >= policy.warm_enough_c) {
+		policy.cold_zero_c = policy.warm_enough_c - 1.0;
+	}
+	if (policy.wind_fine_kph >= policy.wind_ruins_kph) {
+		policy.wind_fine_kph = std::max(0.0, policy.wind_ruins_kph - 1.0);
+	}
+	if (policy.prime_from_hour > policy.prime_to_hour) {
+		std::swap(policy.prime_from_hour, policy.prime_to_hour);
+	}
+	policy.usable_from_hour = std::min(policy.usable_from_hour, policy.prime_from_hour);
+	policy.usable_to_hour = std::max(policy.usable_to_hour, policy.prime_to_hour);
+	policy.preferred_s = std::max(policy.preferred_s, policy.minimum_s);
+	return policy;
 }

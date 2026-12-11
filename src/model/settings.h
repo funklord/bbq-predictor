@@ -6,6 +6,8 @@
 
 #include <optional>
 
+#include "model/grill.h"
+
 /*
  * What the applet remembers between runs (project.md sec 2.6.6).
  *
@@ -111,6 +113,14 @@ public:
 
 	static QString theme();
 	static void set_theme(const QString &preference);
+
+	/*
+	 * What makes a good afternoon (sec 7.6), each a choice or nothing as
+	 * above, and the policy they make over the built-in one, made whole.
+	 */
+	static std::optional<double> grill_choice(bbq_grill_choice choice);
+	static void set_grill_choice(bbq_grill_choice choice, std::optional<double> value);
+	static bbq_grill_policy grill_policy();
 
 	/*
 	 * "auto", "desktop" or "mobile" (sec 10.1). Auto means the device

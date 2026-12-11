@@ -32,6 +32,7 @@
 #include <QStyledItemDelegate>
 #include <QDialogButtonBox>
 #include <QDialog>
+#include <QFormLayout>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QStringList>
@@ -399,6 +400,20 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 		m_graph->set_show_windows(on);
 	});
 
+	/*
+	 * What makes a good afternoon, asked in a dialog of its own (sec
+	 * 7.6): eight numbers nobody changes often would crowd controls
+	 * that are touched every day.
+	 */
+	m_graph->set_grill_policy(bbq_settings::grill_policy());
+	QPushButton *grilling = new QPushButton(tr("Grilling..."), this);
+	grilling->setToolTip(tr("Say what weather and hours make a good grilling window"));
+	connect(grilling, &QPushButton::clicked, this, [this]() {
+		QDialog *dialog = make_grill_dialog();
+		dialog->setAttribute(Qt::WA_DeleteOnClose);
+		dialog->open();
+	});
+
 	QCheckBox *marks = new QCheckBox(tr("Mark samples"), this);
 	marks->setChecked(m_graph->show_samples());
 	connect(marks, &QCheckBox::toggled, this, [this](bool on) {
@@ -584,7 +599,7 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 	                << m_pin_box << m_pins_button << m_find_button << graph_only
 	                << label_for(tr("Interpolation:"), method) << method
 	                << label_for(tr("Rounding:"), smoothing) << smoothing
-	                << windows << marks << m_wind_box
+	                << windows << grilling << marks << m_wind_box
 	                << label_for(tr("Steady scale:"), steadiness) << steadiness_item
 	                << label_for(tr("Layout:"), m_layout_box) << m_layout_box
 	                << label_for(tr("Theme:"), m_theme_box) << m_theme_box;
@@ -1801,7 +1816,7 @@ void bbq_main_window::refresh_status() {
 	 */
 	const QTimeZone zone = composite.zone();
 	const qint64 now = QDateTime::currentSecsSinceEpoch();
-	const bbq_grill_policy policy;
+	const bbq_grill_policy &policy = m_graph->grill_policy();
 	const std::vector<bbq_window> windows =
 	        bbq_grill_windows(composite, zone, now, now + 3 * 24 * 3600, policy);
 
@@ -2301,6 +2316,163 @@ QDialog *bbq_main_window::make_pin_dialog() {
 	QVBoxLayout *layout = new QVBoxLayout(dialog);
 	layout->addWidget(about);
 	layout->addWidget(list, 1);
+	layout->addWidget(buttons);
+	return dialog;
+}
+
+namespace {
+
+/*
+ * How one choice is asked: its words, its unit, and the values offered.
+ * Steps a cook would tell apart, not every number: one degree, half a
+ * millimetre of rain, five km/h of wind, an hour.
+ */
+struct grill_question {
+	bbq_grill_choice choice;
+	const char *label;
+	const char *unit;
+	int decimals;
+	std::vector<double> values;
+};
+
+std::vector<double> stepped(double from, double to, double step) {
+	std::vector<double> values;
+	for (double v = from; v <= to + step / 2; v += step) {
+		values.push_back(v);
+	}
+	return values;
+}
+
+const std::vector<grill_question> &grill_questions() {
+	static const std::vector<grill_question> questions = {
+		{bbq_grill_choice::warm_enough,
+			QT_TRANSLATE_NOOP("bbq_main_window", "Warm enough at"), " C", 0,
+			stepped(10, 35, 1)},
+		{bbq_grill_choice::too_cold, QT_TRANSLATE_NOOP("bbq_main_window", "Too cold at"),
+			" C", 0, stepped(-10, 20, 1)},
+		{bbq_grill_choice::rain_ruins,
+			QT_TRANSLATE_NOOP("bbq_main_window", "Rain that ruins it"), " mm/h", 1,
+			{0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 7.0, 10.0}},
+		{bbq_grill_choice::wind_fine,
+			QT_TRANSLATE_NOOP("bbq_main_window", "Wind that does no harm"), " km/h", 0,
+			stepped(0, 40, 5)},
+		{bbq_grill_choice::wind_ruins,
+			QT_TRANSLATE_NOOP("bbq_main_window", "Wind that ruins it"), " km/h", 0,
+			stepped(15, 80, 5)},
+		{bbq_grill_choice::best_from,
+			QT_TRANSLATE_NOOP("bbq_main_window", "Best hours from"), ":00", 0,
+			stepped(0, 23, 1)},
+		{bbq_grill_choice::best_through,
+			QT_TRANSLATE_NOOP("bbq_main_window", "Best hours through"), ":59", 0,
+			stepped(0, 23, 1)},
+		{bbq_grill_choice::shortest,
+			QT_TRANSLATE_NOOP("bbq_main_window", "Shortest window"), " h", 1,
+			{1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0}},
+	};
+	return questions;
+}
+
+QString said_as(const grill_question &question, double value) {
+	QString number = QString::number(value, 'f', question.decimals);
+	if (question.unit[0] == ':' && number.size() < 2) {
+		number.prepend(QLatin1Char('0'));
+	}
+	return number + QString::fromLatin1(question.unit);
+}
+
+} // namespace
+
+/*
+ * WHAT MAKES A GOOD AFTERNOON, ONE COOK'S AT A TIME (sec 7.6).
+ *
+ * Drop-downs, as every setting here is, and for the same two reasons:
+ * a finger can hit a list's rows where a spin box's arrows are a few
+ * millimetres, and the first entry can be "Default (25 C)" -- following
+ * the build -- where a spin box stepping up from its default starts at
+ * the bottom of its range. Each is a choice or nothing (sec 3.11.7), and
+ * only what changed is written, so an untouched OK writes nothing;
+ * Restore Defaults puts every one back to following, and OK makes it so.
+ */
+QDialog *bbq_main_window::make_grill_dialog() {
+	QDialog *dialog = new QDialog(this);
+	dialog->setWindowTitle(tr("Grilling weather"));
+
+	QLabel *about = new QLabel(
+	        tr("What a good grilling window is to you. The windows shaded on "
+	           "the graph and the best one named above it follow these."),
+	        dialog);
+	about->setWordWrap(true);
+
+	const bbq_grill_policy built_in;
+	QFormLayout *form = new QFormLayout();
+	std::vector<QComboBox *> boxes;
+
+	for (const grill_question &question : grill_questions()) {
+		QComboBox *box = new QComboBox(dialog);
+		const QString label = tr(question.label);
+		box->addItem(tr("Default (%1)").arg(said_as(
+		                     question, bbq_grill_choice_value(built_in, question.choice))),
+		             QVariant());
+		for (double value : question.values) {
+			box->addItem(said_as(question, value), value);
+		}
+
+		/* A value chosen elsewhere, or offered by an older build, is kept. */
+		const std::optional<double> chosen_value = bbq_settings::grill_choice(question.choice);
+		if (chosen_value) {
+			int at = -1;
+			for (int i = 1; i < box->count() && at < 0; ++i) {
+				if (qFuzzyCompare(box->itemData(i).toDouble() + 1.0, *chosen_value + 1.0)) {
+					at = i;
+				}
+			}
+			if (at < 0) {
+				box->addItem(said_as(question, *chosen_value), *chosen_value);
+				at = box->count() - 1;
+			}
+			box->setCurrentIndex(at);
+		}
+		box->setAccessibleName(label);
+		box->setMinimumHeight(m_metrics.control_height);
+		give_rows_height(box->view(), m_metrics.control_height);
+		form->addRow(label, box);
+		boxes.push_back(box);
+	}
+
+	QDialogButtonBox *buttons = new QDialogButtonBox(
+	        QDialogButtonBox::Ok | QDialogButtonBox::Cancel |
+	                QDialogButtonBox::RestoreDefaults,
+	        dialog);
+	connect(buttons, &QDialogButtonBox::accepted, dialog, &QDialog::accept);
+	connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
+	connect(buttons->button(QDialogButtonBox::RestoreDefaults), &QPushButton::clicked, dialog,
+	        [boxes]() {
+		        for (QComboBox *box : boxes) {
+			        box->setCurrentIndex(0);
+		        }
+	        });
+
+	connect(dialog, &QDialog::accepted, this, [this, boxes]() {
+		bool changed = false;
+		for (std::size_t i = 0; i < boxes.size(); ++i) {
+			const bbq_grill_choice choice = grill_questions()[i].choice;
+			const QVariant data = boxes[i]->currentData();
+			const std::optional<double> want =
+			        data.isValid() ? std::optional<double>(data.toDouble()) : std::nullopt;
+			if (want != bbq_settings::grill_choice(choice)) {
+				bbq_settings::set_grill_choice(choice, want);
+				changed = true;
+			}
+		}
+		if (changed) {
+			m_graph->set_grill_policy(bbq_settings::grill_policy());
+			refresh_status();
+		}
+	});
+
+	QVBoxLayout *layout = new QVBoxLayout(dialog);
+	layout->addWidget(about);
+	layout->addLayout(form);
 	layout->addWidget(buttons);
 	return dialog;
 }

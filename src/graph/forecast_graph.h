@@ -319,6 +319,10 @@ public:
 	void set_show_windows(bool show);
 	bool show_windows() const { return m_show_windows; }
 
+	/* What the shaded windows are judged by (sec 7.6). */
+	void set_grill_policy(const bbq_grill_policy &policy);
+	const bbq_grill_policy &grill_policy() const { return m_grill_policy; }
+
 	/*
 	 * Wind, off by default. It earns its place through the grilling
 	 * score rather than through the graph, so it is offered rather than
@@ -527,6 +531,7 @@ private:
 	 */
 	mutable std::vector<bbq_window> m_windows;
 	mutable bool m_windows_valid = false;
+	bbq_grill_policy m_grill_policy;
 
 	friend class test_window;
 
