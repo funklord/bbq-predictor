@@ -18684,3 +18684,16 @@ twenty to thirty minutes after the picture.
 
 Seen on an API 33 emulator, offline and with its clock moved on: "32 min
 old" over the last picture, and the next alarm ten minutes later.
+
+## 16.137 The background fetch drew the widget at a third of its pixels
+
+Read off the Fold 2026-12-11: the picture its background fetch had left
+was 337 by 208 pixels, and the open applet's is 885 by 546 (sec 16.34).
+The picture is drawn at the graph's device pixel ratio, and the fetch
+runs with no activity, so Qt gives it a screen at 1. The launcher then
+enlarged it 2.6 times, and every label on it was soft -- nearly always,
+since nearly every picture comes from the fetch.
+
+Android is asked for the density instead, `getDisplayMetrics().density`,
+and the larger of the two is used. Seen on the API 33 emulator: 272 by
+462 before, and at 2.625 times that after, the labels sharp.

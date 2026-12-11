@@ -20,6 +20,8 @@
 #include "ui/tray_icon.h"
 #include <QDateTime>
 
+#include <algorithm>
+
 #ifdef Q_OS_ANDROID
 #include <QCoreApplication>
 #include <QJniObject>
@@ -172,6 +174,23 @@ int asked_size(const char *method) {
 	        "(Landroid/content/Context;)I", context.object());
 
 	return size >= smallest_dp && size <= largest_dp ? size : 0;
+}
+
+/*
+ * Pixels to a dp, from Android rather than from Qt: the background fetch
+ * has no activity and Qt gives it a screen at a ratio of 1. 0 for "not
+ * said", and for an answer no phone gives.
+ */
+double screen_ratio() {
+	QJniObject context = QNativeInterface::QAndroidApplication::context();
+	if (!context.isValid()) {
+		return 0.0;
+	}
+	const QJniObject metrics =
+	        context.callObjectMethod("getResources", "()Landroid/content/res/Resources;")
+	                .callObjectMethod("getDisplayMetrics", "()Landroid/util/DisplayMetrics;");
+	const double density = metrics.isValid() ? metrics.getField<jfloat>("density") : 0.0;
+	return density >= 0.5 && density <= 8.0 ? density : 0.0;
 }
 
 #endif
@@ -420,7 +439,7 @@ bool bbq_widget_scrim_is_bounded(const QColor &scrim, const QColor &ink) {
  */
 bool bbq_render_widget_picture(bbq_forecast_graph *source,
                                const QString &reading, const QSize &shape,
-                               const QString &path) {
+                               const QString &path, double screen_ratio) {
 	if (source == nullptr || shape.isEmpty() || path.isEmpty()) {
 		return false;
 	}
@@ -453,13 +472,15 @@ bool bbq_render_widget_picture(bbq_forecast_graph *source,
 
 	/*
 	 * Rendered at the device's pixel ratio so the file is at the
-	 * widget's real pixel size, and filled with the scrim so the ground
+	 * widget's real pixel size -- the caller's word for it where the
+	 * graph has no screen to know it from, which is the background
+	 * fetch (sec 16.137). And filled with the scrim so the ground
 	 * is bounded rather than unknown. render() draws what
 	 * paintEvent draws, and with the ground turned off paintEvent draws
 	 * no rectangle -- so what is not a curve, a band or a label keeps
 	 * the fill this image was created with.
 	 */
-	const double ratio = source->devicePixelRatioF();
+	const double ratio = std::max(source->devicePixelRatioF(), screen_ratio);
 	QImage picture(shape * ratio, QImage::Format_ARGB32_Premultiplied);
 	picture.setDevicePixelRatio(ratio);
 	picture.fill(scrim);
@@ -577,7 +598,8 @@ void bbq_write_widget_picture(bbq_forecast_graph *source,
 
 	if (!bbq_render_widget_picture(source, reading, shape,
 	                               directory +
-	                                       QString::fromLatin1(picture_name))) {
+	                                       QString::fromLatin1(picture_name),
+	                               screen_ratio())) {
 		return;
 	}
 

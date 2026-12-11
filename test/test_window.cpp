@@ -701,6 +701,24 @@ void test_window::the_widget_picture_can_be_made_without_a_device() {
 	QVERIFY(bbq_render_widget_picture(window.m_graph, QStringLiteral("12"), shape, path));
 	QVERIFY(QFile::exists(bbq_widget_reading_path(path)));
 
+	/*
+	 * Drawn at the home screen's resolution when told it: the background
+	 * fetch has no screen, and its pictures were a third of the pixels
+	 * the open applet's had (sec 16.137).
+	 */
+	{
+		const QString sharp = directory.filePath(QStringLiteral("sharp.png"));
+		QVERIFY(bbq_render_widget_picture(window.m_graph, QStringLiteral("12"), shape,
+		                                  sharp, 2.5));
+		const QImage dense(sharp);
+		QCOMPARE(dense.size(), QSize(1100, 475));
+		const QImage enlarged = picture.scaled(dense.size(), Qt::IgnoreAspectRatio,
+		                                       Qt::SmoothTransformation);
+		QVERIFY2(dense.convertToFormat(QImage::Format_ARGB32) !=
+		                 enlarged.convertToFormat(QImage::Format_ARGB32),
+		         "the picture was enlarged and not drawn larger");
+	}
+
 	const QColor scrim =
 	        bbq_widget_scrim(window.m_graph->palette_colours().background);
 

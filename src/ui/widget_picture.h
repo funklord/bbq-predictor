@@ -37,12 +37,15 @@ class bbq_history;
  * The reading goes beside it as text, in bbq_widget_reading_path(path),
  * for the widget to speak (sec 16.126): a screen reader cannot read the
  * digits out of an image. No reading, the tray's "--", removes the file.
+ *
+ * `screen_ratio` is the home screen's pixels to a dp, for a process that
+ * has no screen of its own; the larger of it and the graph's is used.
  */
 QString bbq_widget_reading_path(const QString &picture_path);
 
 bool bbq_render_widget_picture(bbq_forecast_graph *source,
                                const QString &reading, const QSize &shape,
-                               const QString &path);
+                               const QString &path, double screen_ratio = 0.0);
 
 void bbq_write_widget_picture(bbq_forecast_graph *source,
                               const QString &reading);
