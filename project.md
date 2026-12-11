@@ -944,6 +944,21 @@ written back to the cache. A pinned coordinate -- the override or
 it. `the_station_corrects_a_derived_coordinate_it_contradicts` fails
 with the old condition put back.
 
+#### 2.6.7.7 A quiet station is placed by the archive
+
+Read on the Fold 2026-12-11, from the report its background fetch left on
+2026-12-07: "no geocode, so the forecast bands were never requested".
+The station, IENSKE4, had gone quiet, so there was no observed reply to
+derive a coordinate from, and none was cached -- while the same archive
+held the station's position from discovery. vibes.se supplied the bands
+that day; with it away as well there would have been no forecast at all.
+
+`refresh()` takes the position from the archive when nothing else has
+given one, since the window, the background fetch and the publisher all
+pass through it. Not pinned, so the station's own reply still corrects
+it (sec 2.6.7.6). `a_quiet_station_is_placed_by_the_archive` fails with
+the call removed.
+
 ### 2.6.8 The command line overrides the run, not the configuration
 
 `--station` and `--geocode` win for the run they are given on and

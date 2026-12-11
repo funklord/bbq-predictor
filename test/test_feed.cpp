@@ -34,6 +34,7 @@ private slots:
 	void a_band_never_asked_for_is_not_a_band_that_answered();
 	void a_band_that_settled_is_not_one_still_waiting();
 	void a_pinned_coordinate_does();
+	void a_quiet_station_is_placed_by_the_archive();
 	void the_station_corrects_a_derived_coordinate_it_contradicts();
 	void resetting_the_same_station_changes_nothing();
 	void the_observed_band_is_served_from_the_store();
@@ -110,6 +111,49 @@ void test_feed::a_derived_coordinate_does_not_survive_the_station_changing() {
 	 */
 	QVERIFY2(!feed.has_geocode(),
 	         "the old station's coordinate survived the station changing");
+}
+
+void test_feed::a_quiet_station_is_placed_by_the_archive() {
+	/*
+	 * The background fetch on the Fold, 2026-12-07: the station silent,
+	 * no coordinate cached, and "no geocode, so the forecast bands were
+	 * never requested" with the position in the archive beside it.
+	 */
+	QTemporaryDir scratch;
+	QVERIFY(scratch.isValid());
+
+	bbq_wu_feed feed;
+	QVERIFY(feed.open_history(scratch.filePath(QStringLiteral("h.sqlite"))));
+
+	bbq_station quiet;
+	quiet.id = QStringLiteral("IQUIET1");
+	quiet.latitude = 59.29;
+	quiet.longitude = 18.072;
+	quiet.first_seen_utc = 1;
+	quiet.last_seen_utc = 1;
+	QVERIFY(feed.history().remember_station(quiet));
+
+	/* One whose position was never learned is not put at 0,0. */
+	bbq_station unplaced;
+	unplaced.id = QStringLiteral("INOWHERE1");
+	unplaced.first_seen_utc = 1;
+	unplaced.last_seen_utc = 1;
+	QVERIFY(feed.history().remember_station(unplaced));
+
+	feed.set_station(unplaced.id);
+	feed.place_from_archive();
+	QVERIFY(!feed.has_geocode());
+
+	feed.set_station(quiet.id);
+	QVERIFY(!feed.has_geocode());
+	feed.refresh();
+	QVERIFY(feed.has_geocode());
+	QCOMPARE(feed.m_latitude, 59.29);
+	QCOMPARE(feed.m_longitude, 18.072);
+	QVERIFY2(feed.m_extended_attempted > 0, "the forecast was not asked for");
+
+	/* Derived, so the station's own reply may still correct it. */
+	QVERIFY(!feed.m_geocode_pinned);
 }
 
 void test_feed::a_pinned_coordinate_does() {

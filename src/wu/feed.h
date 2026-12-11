@@ -343,6 +343,7 @@ signals:
 
 private:
 	void start_forecast_bands();
+	void place_from_archive();
 
 	/* What refresh() did before the server: every provider band. */
 	void start_provider_round(qint64 now_utc);

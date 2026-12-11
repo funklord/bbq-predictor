@@ -1690,10 +1690,33 @@ void bbq_wu_feed::start_forecast_bands() {
 	}
 }
 
+/*
+ * The station's own position, where the archive has it and nothing else
+ * has said (project.md sec 2.6.7.7). A station that has gone quiet sends
+ * no reply to derive one from, and without one no forecast is asked for.
+ */
+void bbq_wu_feed::place_from_archive() {
+	if (m_have_geocode || m_station_id.isEmpty() || !m_history.is_open()) {
+		return;
+	}
+
+	for (const bbq_station &one : m_history.stations()) {
+		if (one.id != m_station_id) {
+			continue;
+		}
+		if (one.latitude != 0.0 || one.longitude != 0.0) {
+			set_geocode(one.latitude, one.longitude, false);
+		}
+		return;
+	}
+}
+
 void bbq_wu_feed::refresh() {
 	if (m_outstanding > 0) {
 		return;
 	}
+
+	place_from_archive();
 
 	if (m_station_id.isEmpty() && !m_have_geocode) {
 		emit band_failed(QStringLiteral("all"),
