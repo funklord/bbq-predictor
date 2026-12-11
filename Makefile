@@ -1044,10 +1044,22 @@ check-boot:
 # deletes every *.orig, *.rej and *~ in the tree. `make deb-clean deb` is
 # the package from clean.
 deb:
-	rm -f debian/debhelper-build-stamp
+	@test -n "$(DEB_DIR)" || { echo "deb: DEB_DIR is empty, refusing" >&2; exit 1; }
+	@# debian/files as well as the stamp: under -nc nothing else empties
+	@# it, it still names the last version's .buildinfo, and the first
+	@# build after VERSION moves stops at "dpkg-genchanges: cannot fstat".
+	rm -f debian/debhelper-build-stamp debian/files
 	rm -rf debian/.debhelper
 	DEB_BUILD_DIR=$(DEB_BUILD_DIR) dpkg-buildpackage -b -us -uc -nc
-	mkdir -p $(DEB_DIR)
+	mkdir -p '$(DEB_DIR)'
+	@# The last version's packages, by this project's names, once this
+	@# build has succeeded: left beside the new ones, `apt-get install
+	@# ./*.deb` takes the old one, since 0.80_ sorts after 0.80-001_.
+	@# Approved by the holder 2026-12-11.
+	rm -f '$(DEB_DIR)'/bbq-predictor_*.deb '$(DEB_DIR)'/bbq-predictor-dbgsym_*.deb \
+	      '$(DEB_DIR)'/bbq-predictor-server_*.deb \
+	      '$(DEB_DIR)'/bbq-predictor-server-dbgsym_*.deb \
+	      '$(DEB_DIR)'/bbq-predictor_*.buildinfo '$(DEB_DIR)'/bbq-predictor_*.changes
 	@arch=$$(dpkg --print-architecture); \
 	version=$$(dpkg-parsechangelog -S Version) || exit 1; \
 	changes=bbq-predictor_$${version}_$$arch.changes; \
