@@ -1,5 +1,6 @@
 package se.vibes.bbq_predictor;
 
+import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
@@ -58,6 +59,9 @@ public class GraphWidget extends AppWidgetProvider {
 	 * sky that has moved on.
 	 */
 	private static final long STALE_MS = 20L * 60L * 1000L;
+
+	/* The shortest window Android gives an alarm that is not exact. */
+	private static final long WINDOW_MS = 10L * 60L * 1000L;
 
 	static File pictureFile(Context context) {
 		/*
@@ -263,10 +267,45 @@ public class GraphWidget extends AppWidgetProvider {
 			return;
 		}
 
+		context.sendBroadcast(update(context, ids));
+	}
+
+	private static Intent update(Context context, int[] ids) {
 		Intent intent = new Intent(context, GraphWidget.class);
 		intent.setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
 		intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
-		context.sendBroadcast(intent);
+		return intent;
+	}
+
+	/*
+	 * Draw again when the age has something new to say (project.md sec
+	 * 16.136).
+	 *
+	 * The age is worked out when the widget is drawn, and a fresh picture
+	 * has none to show. With no network there is no fetch and so no next
+	 * drawing: the last reading stood as the present one for as long as
+	 * the phone was offline.
+	 *
+	 * NOT A WAKING ALARM. One due while the phone sleeps comes when it
+	 * next wakes, which is when somebody could be looking. A fetch in
+	 * the meantime draws, and its alarm replaces this one.
+	 */
+	private static void drawAgain(Context context, int[] ids) {
+		AlarmManager alarms =
+		        (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+		final long drawn = pictureFile(context).lastModified();
+		if (alarms == null || drawn == 0) {
+			return;
+		}
+
+		final long now = System.currentTimeMillis();
+		final long age = Math.max(0, now - drawn);
+		final long wait = age < STALE_MS ? STALE_MS - age + 1000L
+		                                 : Math.max(WINDOW_MS, age / 4);
+		alarms.setWindow(AlarmManager.RTC, now + wait, WINDOW_MS,
+		        PendingIntent.getBroadcast(context, 0, update(context, ids),
+		                PendingIntent.FLAG_UPDATE_CURRENT
+		                        | PendingIntent.FLAG_IMMUTABLE));
 	}
 
 	@Override
@@ -277,6 +316,7 @@ public class GraphWidget extends AppWidgetProvider {
 		for (int id : ids) {
 			draw(context, manager, id);
 		}
+		drawAgain(context, ids);
 	}
 
 	/*

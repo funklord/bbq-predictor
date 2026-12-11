@@ -18665,3 +18665,22 @@ The column is counted from `m_plot`, the rectangle the last paint used,
 as the wheel, the drag and the pinch already did.
 `the_readout_sits_under_the_pointer_on_both_layouts` read 66 for 100 on
 the mobile layout before the change.
+
+## 16.136 The widget said its age only when something drew it
+
+Found 2026-12-11 by asking what else stood still with the job of sec
+17.10. The age line is worked out when the widget is drawn, and a fresh
+picture has none. The next drawing comes from the next fetch, and the
+job wants a network: on a phone with none, the last reading stood as the
+present one, unmarked, until the phone was online again. That is what
+`GraphWidget`'s own comment calls worse than no widget.
+
+Every update now leaves an alarm for when the age has something new to
+say: twenty minutes after the picture was drawn, then after a quarter of
+its age again, ten minutes at least. It does not wake the phone, since
+an age matters only to somebody looking, and it needs no permission, as
+it is not exact. Android may take ten minutes over it, so the line comes
+twenty to thirty minutes after the picture.
+
+Seen on an API 33 emulator, offline and with its clock moved on: "32 min
+old" over the last picture, and the next alarm ten minutes later.

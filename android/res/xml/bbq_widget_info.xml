@@ -18,7 +18,7 @@
     changes only when the application renders a new one, and it tells
     the widget when it has. What the widget must do without any wake at
     all is say how old its picture is, which it does from the file's own
-    timestamp when it is drawn.
+    timestamp, on an alarm that does not wake the phone.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
