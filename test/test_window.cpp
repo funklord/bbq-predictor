@@ -1656,7 +1656,12 @@ void test_window::a_cook_says_what_makes_a_good_afternoon() {
 		for (QComboBox *box : boxes) {
 			QVERIFY2(box->currentText().startsWith(QLatin1String("Default (")),
 			         qPrintable(box->currentText()));
-			QVERIFY(!box->accessibleName().isEmpty());
+			/* Named by its label, as the window's drop-downs are. */
+			bool named = false;
+			for (QLabel *label : dialog->findChildren<QLabel *>()) {
+				named = named || label->buddy() == box;
+			}
+			QVERIFY2(named, "a drop-down nobody can name");
 		}
 		QCOMPARE(boxes[0]->currentText(), QStringLiteral("Default (25 C)"));
 		QCOMPARE(boxes[5]->currentText(), QStringLiteral("Default (16:00)"));

@@ -2432,10 +2432,17 @@ QDialog *bbq_main_window::make_grill_dialog() {
 			}
 			box->setCurrentIndex(at);
 		}
-		box->setAccessibleName(label);
+		/* Named as the window's drop-downs are (sec 16.128, 16.133): the
+		 * label is the box's buddy, and Android, which reads no buddy,
+		 * hears it as the description, "Default (25 C), Warm enough at". */
+		QLabel *named = new QLabel(label, dialog);
+		named->setBuddy(box);
+#ifdef Q_OS_ANDROID
+		bbq_describe_by_label(box, label);
+#endif
 		box->setMinimumHeight(m_metrics.control_height);
 		give_rows_height(box->view(), m_metrics.control_height);
-		form->addRow(label, box);
+		form->addRow(named, box);
 		boxes.push_back(box);
 	}
 
