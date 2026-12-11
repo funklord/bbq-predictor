@@ -134,11 +134,9 @@ public class FetchJobService extends JobService {
 	/*
 	 * Asked for every time the applet starts, from the activity's
 	 * process. Scheduling the same id again replaces the old one rather
-	 * than stacking, so this is idempotent -- and it is the only thing
-	 * that puts the job back after a reboot, because the job is
-	 * deliberately not persisted: persistence needs
-	 * RECEIVE_BOOT_COMPLETED, and asking for a permission to save a
-	 * single launch is a poor trade.
+	 * than stacking, so this is idempotent. The job is not persisted,
+	 * which needs RECEIVE_BOOT_COMPLETED; after a restart the widget
+	 * puts it back, below.
 	 */
 	public static void schedule(Context context) {
 		if (context == null) {
@@ -159,5 +157,25 @@ public class FetchJobService extends JobService {
 		                      .build();
 
 		scheduler.schedule(job);
+	}
+
+	/*
+	 * For the widget, on every update it is sent (project.md sec 17.10).
+	 * Android sends one after a restart, when the job is gone and nobody
+	 * may open the applet for days.
+	 *
+	 * ONLY WHERE NONE IS PENDING. Each fetch ends by updating the widget
+	 * while its own job still runs, and scheduling that id again would
+	 * stop it. A running job counts as pending.
+	 */
+	static void scheduleIfMissing(Context context) {
+		JobScheduler scheduler =
+		        (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+		if (scheduler == null || scheduler.getPendingJob(JOB_ID) != null) {
+			return;
+		}
+
+		Log.i(TAG, "fetch job: none pending, scheduled by the widget");
+		schedule(context);
 	}
 }

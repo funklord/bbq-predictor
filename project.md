@@ -10529,6 +10529,30 @@ the test.~~ **Verified in sec 16.22**, which is where the test the last
 sentence asked for was finally run.
 
 
+### 17.10 The widget puts the job back after a restart
+
+Read on the Fold 2026-12-11. Until its restart on 2026-12-08 the job had
+run with the app closed every 10 to 17 minutes of the evening, which
+settles sec 17.7's open question: One UI neither drops nor defers it for
+long. After the restart there was no job at all, and the widget had
+stood still for three days.
+
+The job is not persisted, since that needs RECEIVE_BOOT_COMPLETED, and
+this was accepted as costing "a single launch". It costs every fetch
+until somebody opens the app, and the widget is there so that nobody has
+to. Android sends every placed widget an update after a restart, so
+`GraphWidget.onUpdate` schedules the job when none is pending. No new
+permission, and nothing for a phone without the widget, where the next
+launch schedules it as before.
+
+Only when none is pending: the fetch itself ends by updating the widget,
+and scheduling the id of a running job stops it.
+
+Measured on an API 33 emulator, the widget placed and the phone
+rebooted: "none pending, scheduled by the widget", and the job waiting,
+with the app never opened. Forced, it fetched, drew and ended
+normally, still scheduled.
+
 ### 17.8 The eglSurface wait beerssh found does not reach here
 
 From beerssh (inbox 20261107T1712Z): with `background_running` true,

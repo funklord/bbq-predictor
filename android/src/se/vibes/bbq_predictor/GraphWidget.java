@@ -272,6 +272,8 @@ public class GraphWidget extends AppWidgetProvider {
 	@Override
 	public void onUpdate(Context context, AppWidgetManager manager,
 	                     int[] ids) {
+		FetchJobService.scheduleIfMissing(context);
+
 		for (int id : ids) {
 			draw(context, manager, id);
 		}
