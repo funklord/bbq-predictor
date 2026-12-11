@@ -27,13 +27,33 @@
 #include <cstddef>
 #include <cstdint>
 
+/* `situ.h` is C, and its casts are C casts. A C++ consumer building with
+ * -Wold-style-cast read 14904 warnings from clang about a header it cannot
+ * change, one schema at a time, and g++'s -Wuseless-cast 72 more about
+ * widths that differ on other C targets (26.1239). Quieted for the C header
+ * alone: the generated C++ is held to -Wold-style-cast itself. */
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wold-style-cast"
+#if !defined(__clang__)
+#pragma GCC diagnostic ignored "-Wuseless-cast"
+#endif
+#endif
 #include "situ.h"
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
 
 /* The runtime lives in `situ::rt`, not `situ`, because generated code lives in
  * `situ` by default and a schema is free to declare `struct message` or
  * `struct view`. A runtime that squatted on those names would make a
  * legitimate schema fail to compile for a reason the author could not see. */
 namespace situ::rt {
+
+/* Where a walk over a run stands, for a run's `_next` (0060): the C
+ * runtime's `situ_cursor_t`, so the two backends hand out one shape.
+ * Value-initialise it to start -- `::situ::rt::cursor c{};`. */
+using cursor = situ_cursor_t;
 
 /* The error codes, scoped. Same values as `situ_err_t`, so the two convert
  * freely and generated code can call the C runtime without translating. */

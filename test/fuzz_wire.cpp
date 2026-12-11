@@ -143,14 +143,21 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
 		}
 		/* A copy: a view takes a writable buffer, and the second byte picks the struct. */
 		std::vector<uint8_t> bytes(data + 2, data + size);
-		switch (uint8_t(body[0]) % 7) {
+		/*
+		 * Only the structs that frame themselves. The five bodies --
+		 * head, index, month, stations and columns -- end where their
+		 * frame does, so situ 1.01 generates no framer for them, their
+		 * extent being the caller's to know; 1.0 generated one anyway.
+		 * The nested structs of no fixed size those framers reached
+		 * are driven here directly instead.
+		 */
+		switch (uint8_t(body[0]) % 6) {
 		case 0: hold_framing<::situ::bbq_file>(bytes); break;
-		case 1: hold_framing<::situ::head_body>(bytes); break;
-		case 2: hold_framing<::situ::index_body>(bytes); break;
-		case 3: hold_framing<::situ::month_body>(bytes); break;
-		case 4: hold_framing<::situ::stations_body>(bytes); break;
-		case 5: hold_framing<::situ::columns>(bytes); break;
-		case 6: hold_framing<::situ::band_>(bytes); break;
+		case 1: hold_framing<::situ::band_>(bytes); break;
+		case 2: hold_framing<::situ::provider_run>(bytes); break;
+		case 3: hold_framing<::situ::packed_columns>(bytes); break;
+		case 4: hold_framing<::situ::station_id>(bytes); break;
+		case 5: hold_framing<::situ::provider_name>(bytes); break;
 		}
 		break;
 	}

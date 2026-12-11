@@ -2,13 +2,14 @@
 
 Not written here. Exempt from the style gate by the `vendor` component.
 
-- `situ.h`, `situ.hpp`, `situ.c` -- situ's runtime, copied from situ at
-  `714ac3c` (`runtime/c/` and `runtime/cpp/`), from the commit rather
-  than a working tree.
+- `situ.h`, `situ.hpp`, `situ.c` -- situ's runtime, copied from situ
+  1.01, commit `c7271a54` (`runtime/c/` and `runtime/cpp/`), from the
+  commit rather than a working tree.
 - `bbq.hpp` -- generated from `../bbq.situ` by situ's compiler at the
-  same commit, given a situ checkout:
+  same commit, given a situ checkout. Its first line names the `situc`
+  release, and so changes with each one:
 
-      git -C <situ checkout> archive 714ac3c | tar -x -C <scratch>
+      git -C <situ checkout> archive c7271a54 | tar -x -C <scratch>
       python3 <scratch>/bin/situc build --target cpp --out src/wire/vendor src/wire/bbq.situ
 
 **Safe for downloaded files through the path the app uses.** At
@@ -37,6 +38,15 @@ two-entry `index_body` complete one entry short, as 601fa96 also did
 (20261029T0315Z). None of those was taken. 714ac3c passes, so the case
 is on by default now. Take a new commit only after re-running
 `make fuzz-wire`, and regenerate all four files together, never one.
+
+Measured for situ 1.01, `c7271a54` (2026-12-11): `situ.c` byte-identical
+to `714ac3c`'s; `situ.h` gained `SITU_RUNTIME_ABI`, which `bbq.hpp`
+checks, float and wide-integer helpers and the cursor type; `situ.hpp`
+gained the cursor and a pragma quieting old-style casts in the C header.
+`bbq.hpp` no longer has `framed()` or `required()` for the five bodies,
+whose extent is their frame's, so `fuzz-wire`'s framing case drives the
+six structs that still have them. `make check` passing; `make fuzz-wire`
+2,530,107 runs in 301 s, clean.
 
 Measured for `714ac3c` (2026-10-29): the runtime files byte-identical
 to `601fa96`'s. `bbq.hpp` differs outside framed() and required() only

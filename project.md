@@ -8579,6 +8579,23 @@ nothing the reader runs changed. `src/wire/vendor/README.md` has the
 measurements. `FUZZ_FRAMING` is gone: it existed to keep a known situ
 fault from failing every run, and there is none left to keep out.
 
+**Regenerated at situ 1.01 (c7271a54) on 2026-12-11**, as situ's inbox
+message of that day asked; its `CHANGELOG.md` says what each change
+does. The runtime's `situ.h` gained `SITU_RUNTIME_ABI`, which the header
+checks, so a stale installed `situ.h` on the include path is a named
+error rather than a dozen type errors. None of the changelog's changed
+readings touch this schema: it has no floats, odd-width integers,
+packed decimals, `at`, tagged items or sealed regions. Its one covered
+region is `bbq_file.signature`'s, which a packed image had summed short
+(situ's 26.1419); situ says the generated C++ was right, and only an
+image read by a walker is to be packed again. This tree has none. **One thing went:** the five bodies -- `head_body`,
+`index_body`, `month_body`, `stations_body` and `columns` -- end where
+their frame does, and 1.01 generates no `framed()` or `required()` for
+them, their extent being the caller's to know. The reader never called
+either, so only `fuzz-wire` noticed; it now holds the framing contract
+for the six that still frame themselves and are of no fixed size,
+`bbq_file` and the nested ones the bodies' framers used to reach.
+
 The case's third check was rewritten to situ's contract: never
 backwards, asked of one byte fewer and of the frame the answer named.
 Asked only of one byte fewer, it missed 26.693 entirely, which a run
