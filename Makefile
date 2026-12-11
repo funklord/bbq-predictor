@@ -485,7 +485,25 @@ screenshots: $(ARTIFACT)
 # and cleans it when the kit changes (tool/android.mk). ~/Qt/6.12.0 was
 # updated in place on 2026-11-13, and the staged QtCore here was then the
 # old kit's: 6,475,176 bytes against the kit's 6,499,728.
-$(ANDROID_BUILD_DIR)/Makefile: android-check $(ANDROID_KIT_SOURCE) bbq-predictor.pro
+# First, that the manifest leaves no configuration change to Android
+# (project.md sec 11.18): one it does not list has the activity made again,
+# which Qt answers by restarting the app, and a new wallpaper is one. The
+# SDK names them all; tool/check-config-changes.py is beerssh's (8bd9db2).
+# Without the SDK's list it fails, naming why, rather than passing over
+# nothing.
+ANDROID_ATTRIBUTES = $(ANDROID_SDK_ROOT)/platforms/$(ANDROID_PLATFORM)/data/res/values/attrs_manifest.xml
+
+.PHONY: check-config-changes
+check-config-changes:
+	@[ -f "$(ANDROID_ATTRIBUTES)" ] || { \
+		echo "check-config-changes: no $(ANDROID_ATTRIBUTES)," >&2; \
+		echo "  so nothing says which changes there are" >&2; \
+		exit 1; \
+	}
+	@python3 tool/check-config-changes.py "$(ANDROID_ATTRIBUTES)" android/AndroidManifest.xml
+	@echo "check-config-changes: the manifest lists every change $(ANDROID_PLATFORM) names"
+
+$(ANDROID_BUILD_DIR)/Makefile: android-check $(ANDROID_KIT_SOURCE) bbq-predictor.pro | check-config-changes
 	mkdir -p $(ANDROID_BUILD_DIR)
 	cd $(ANDROID_BUILD_DIR) && $(QT_ANDROID_ROOT)/bin/qmake \
 	        $(CURDIR)/bbq-predictor.pro $(QMAKE_CONFIG) \
@@ -792,7 +810,8 @@ style-signals:
 #
 # `test` joined this the moment test/ became real, which was the whole
 # point of the target that failed until then.
-check: style test check-publish-libraries check-depends check-android-compile
+check: style test check-publish-libraries check-depends check-android-compile \
+       check-config-changes
 
 # THE ANDROID-ONLY CODE, COMPILED (project.md sec 11.13).
 #

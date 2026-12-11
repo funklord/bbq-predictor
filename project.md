@@ -5174,6 +5174,24 @@ once, in `createNativeSync` of `libEGL_emulation.so`, the emulator's own
 library, while Qt drew a window that was closing. 70 swipes each of the
 build before and of this one did not repeat it. No phone has that library.
 
+### 11.18 Every configuration change is the app's own
+
+A change the manifest's `configChanges` does not list has Android make
+the activity again, and Qt 6.12 answers that by ending the program and
+starting over: whatever it held is gone. Qt's template listed the changes
+of some years ago and left out six that API 36 names -- `touchscreen`,
+`colorMode`, `grammaticalGender`, `fontWeightAdjustment`, `assetsPaths`
+and `resourcesUnused` -- and a new wallpaper's colours are `assetsPaths`.
+Found by beerssh (its 8bd9db2), told to us by the claude-guidelines
+session's inbox of 2026-12-11.
+
+All are listed now, and `make check-config-changes`, in `check` and before
+every Android build, compares the list with the one the SDK's own
+`attrs_manifest.xml` gives for `ANDROID_PLATFORM`, so a change a later
+platform adds is a failed check rather than a lost picture. It fails as
+well when the SDK's list is missing, which would otherwise read as a pass.
+The checker is beerssh's `tool/check-config-changes.py`, copied whole.
+
 ## 12. The history is permanent, the forecasts are not
 
 Everything before this section was an applet with no memory. Each refresh
