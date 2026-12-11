@@ -33,13 +33,18 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
 
 
-
+    <!--
+        enableOnBackInvokedCallback is false so that a Back swipe comes as
+        a key, which BackKey takes. Qt's own callback for it keeps
+        Android's thread waiting, and that froze the app (project.md sec
+        11.17).
+    -->
     <application
         android:name="org.qtproject.qt.android.bindings.QtApplication"
         android:hardwareAccelerated="true"
         android:label="-- %%INSERT_APP_NAME%% --"
         android:icon="@mipmap/ic_launcher"
-        android:enableOnBackInvokedCallback="true"
+        android:enableOnBackInvokedCallback="false"
         android:allowBackup="true"
         android:fullBackupOnly="false">
         <activity

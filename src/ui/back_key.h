@@ -1,7 +1,7 @@
 #ifndef BBQ_UI_BACK_KEY_H
 #define BBQ_UI_BACK_KEY_H
 
-#include <QElapsedTimer>
+#include <QDeadlineTimer>
 #include <QObject>
 
 /*
@@ -22,22 +22,31 @@ public:
 
 	bool eventFilter(QObject *watched, QEvent *event) override;
 
+#ifdef Q_OS_ANDROID
+	/* Has Android give Back to this, and not to Qt, which waits for the
+	 * answer and can freeze the app doing it. */
+	static void take_from_android();
+#endif
+
+signals:
+	/* Nothing was open, so this Back was for the app itself. */
+	void leave_requested();
+
 private:
 	bool pressed();
 	void watch_touch(QObject *watched, QEvent *event);
 	void keep_focus_in_dialog();
 
-	/* The press that closed something, not yet let go of. Android can send
-	 * one Back twice, press, press, release, release, and the second would
-	 * close the next thing or leave the app. */
-	bool m_held = false;
+	/* Whether the last press closed something, for its repeats and its
+	 * release. Not a press still held: closing a drop-down moves the focus,
+	 * and the release may then never come. */
+	bool m_ours = false;
 
 	/* A Back swipe begins as a finger on the app, and that alone closes a
-	 * drop-down. The finger is then taken away, as no other is, and the
-	 * Back that follows has already done its work. */
+	 * drop-down. The Back that follows has already done its work, until
+	 * this runs out. */
 	bool m_touching = false;
-	bool m_touch_closed = false;
-	QElapsedTimer m_spent;
+	QDeadlineTimer m_spent;
 };
 
 #endif

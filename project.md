@@ -5095,21 +5095,51 @@ button and as the edge swipe. Qt Widgets does nothing with the key, and Qt
 sends the app to the background for a Back nobody took.
 
 `src/ui/back_key.cpp`, a filter on the application, installed on Android
-only. Three things it has to know, each read from the events on the phone:
+only. What it has to know, each read from the events on the phone:
 
-- **The button's Back comes twice**, press, press, release, release, 35 ms
-  apart. The second would close the next thing, or leave.
 - **A swipe's finger lands on the app first.** That alone closes a
   drop-down, then Android cancels the touch, and Back arrives 130 ms later
-  with nothing open. A cancel after a touch that closed a list marks the
-  next Back as spent, for 1.5 s, so that a slow swipe is covered.
+  with nothing open. A touch that closed a list marks the next Back as
+  spent, for 1.5 s, so that a slow swipe is covered. Android may also say
+  that the finger was lifted, or nothing (beerssh, one swipe in seven);
+  after a lift the mark lasts 0.4 s, or the tap that picks an entry would
+  swallow the next real Back.
 - **A finger beside a dialog takes the focus to the window behind it**,
   where Qt drops every key because the dialog blocks that window
   (`processKeyEvent`), so the swipe's Back never arrived. The focus is
   handed back to the dialog.
+- **A press is judged by itself, once, at the window.** Closing a
+  drop-down moves the focus, and the release may then never come: one was
+  taken as still held, the next Back did nothing, and the tap after it
+  picked an entry nobody had chosen.
 
-After it, all six stay in the app with the thing closed, and Back with
-nothing open still leaves.
+**Back does not go through Qt's own delivery, since that froze the app**
+(2026-12-11). Qt hands Back to its thread with Android's thread waiting for
+the answer. A drop-down being opened has Qt's thread waiting in
+`eglSurface()` for a surface only Android's thread can give. Back at that
+moment left both waiting for good: "bbq-predictor isn't responding". On an
+API 36 phone on a busy machine, a tap on a drop-down and Back 0, 50, 100
+or 200 ms after it froze the app within two tries, every time; 400 ms
+later it never did.
+
+So `BackKey.java` takes the key off the window's callback and queues it for
+Qt without waiting, and the filter asks Android to put the app away when
+nothing was open. It wraps the callback rather than being an activity of
+our own, since a home-screen icon names its activity and goes with that
+name. `enableOnBackInvokedCallback` is off in the manifest: on, a swipe
+goes to a callback of Qt's that waits in the same way, and the button's
+Back came twice. What is lost is Android's preview of the home screen
+behind a swipe, which Qt's callback did not draw either.
+
+Measured after it: 70 taps each followed by Back at those delays, no freeze
+and no exit; 60 taps of 0 to 200 ms, 60 lists opened, where one in three
+had not; 175 slow swipes over an open list, none of which left. Back with
+nothing open still leaves, by the button and by the swipe.
+
+**One crash is not explained.** In about 250 more swipes the app died
+once, in `createNativeSync` of `libEGL_emulation.so`, the emulator's own
+library, while Qt drew a window that was closing. 70 swipes each of the
+build before and of this one did not repeat it. No phone has that library.
 
 ## 12. The history is permanent, the forecasts are not
 

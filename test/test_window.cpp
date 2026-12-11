@@ -13,9 +13,11 @@
 #include <QMouseEvent>
 #include <QNetworkProxy>
 #include <QStandardPaths>
+#include <QAbstractItemView>
 #include <QLabel>
 #include <QStyleHints>
 #include <QTemporaryDir>
+#include <QSignalSpy>
 #include <QTest>
 #include <QTouchEvent>
 #include <QWheelEvent>
@@ -1560,6 +1562,7 @@ void test_window::the_window_follows_the_device_into_the_dark() {
 void test_window::back_closes_what_is_open_before_it_leaves() {
 	bbq_main_window window;
 	bbq_back_key back;
+	QSignalSpy left(&back, &bbq_back_key::leave_requested);
 	qApp->installEventFilter(&back);
 	window.show();
 	QVERIFY(QTest::qWaitForWindowExposed(&window));
@@ -1569,13 +1572,9 @@ void test_window::back_closes_what_is_open_before_it_leaves() {
 		QApplication::sendEvent(window.windowHandle(), &key);
 		return key.isAccepted();
 	};
-	const auto sent_twice = [&send]() {
-		const bool first = send(QEvent::KeyPress);
-		const bool second = send(QEvent::KeyPress);
-		send(QEvent::KeyRelease);
-		send(QEvent::KeyRelease);
-		return first && second;
-	};
+	/* Its release may never come: closing a drop-down moves the focus. One
+	 * was then taken as held, and the next Back did nothing. */
+	const auto pressed = [&send]() { return send(QEvent::KeyPress); };
 
 	/* A drop-down over a dialog: one Back closes one of them. */
 	QDialog dialog(&window);
@@ -1585,11 +1584,11 @@ void test_window::back_closes_what_is_open_before_it_leaves() {
 	box.showPopup();
 	QVERIFY(QApplication::activePopupWidget() != nullptr);
 
-	QVERIFY2(sent_twice(), "Back with a drop-down open would leave the app");
+	QVERIFY2(pressed(), "Back with a drop-down open would leave the app");
 	QVERIFY(QApplication::activePopupWidget() == nullptr);
 	QVERIFY2(dialog.isVisible(), "one Back closed two things");
 
-	QVERIFY2(sent_twice(), "Back with a dialog open would leave the app");
+	QVERIFY2(pressed(), "Back with a dialog open would leave the app");
 	QVERIFY(!dialog.isVisible());
 	QCOMPARE(dialog.result(), int(QDialog::Rejected));
 
@@ -1602,6 +1601,8 @@ void test_window::back_closes_what_is_open_before_it_leaves() {
 	touch(window.windowHandle(), QEvent::TouchCancel);
 	QVERIFY2(!send(QEvent::KeyPress), "a Back was taken for one already spent");
 	send(QEvent::KeyRelease);
+	QCOMPARE(left.size(), 1);
+	left.clear();
 
 	/*
 	 * The swipe. Its finger closes the drop-down and is taken away, and
@@ -1626,11 +1627,30 @@ void test_window::back_closes_what_is_open_before_it_leaves() {
 	touch(list->windowHandle(), QEvent::TouchBegin);
 	swiped.hidePopup();
 	touch(window.windowHandle(), QEvent::TouchEnd);
+	QCOMPARE(left.size(), 0);
+	QTest::qWait(500);
 
-	/* Nothing open: the app's own Back, left to Android. */
+	/* Nothing open: the app's own Back. */
 	QVERIFY(!send(QEvent::KeyPress));
 	QVERIFY(!send(QEvent::KeyRelease));
+	QCOMPARE(left.size(), 1);
 	QVERIFY(window.isVisible());
+
+	/* A swipe that Android says was lifted, and one whose finger it says
+	 * nothing more about, have each closed the drop-down already. */
+	for (const bool lifted : {true, false}) {
+		swiped.showPopup();
+		list = QApplication::activePopupWidget();
+		QVERIFY(list != nullptr);
+		touch(list->windowHandle(), QEvent::TouchBegin);
+		swiped.hidePopup();
+		if (lifted) {
+			touch(window.windowHandle(), QEvent::TouchEnd);
+		}
+		QVERIFY2(pressed(), lifted ? "a lifted swipe would leave too"
+		                              : "a silent swipe would leave too");
+	}
+	QCOMPARE(left.size(), 1);
 }
 
 /* A finger beside a dialog moves Android's focus to the window behind it,

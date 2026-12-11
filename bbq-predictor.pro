@@ -96,6 +96,10 @@ android {
 	# onCreate until a QAndroidService reaches its event loop, and a
 	# plain QCoreApplication never releases it (sec 17.7).
 	QT += core-private
+
+	# And qwindowsysteminterface.h, to hand Qt a Back without waiting
+	# for it (src/ui/back_key.cpp, project.md sec 11.17).
+	QT += gui-private
 }
 
 # What the window adds to core.pri, which holds everything that does not

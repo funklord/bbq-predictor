@@ -13,6 +13,9 @@
 #include <QStringList>
 #include <QFileInfo>
 #include <QTextStream>
+#ifdef Q_OS_ANDROID
+#include <QJniObject>
+#endif
 
 #include "cli/options.h"
 #include "ui/accessibility.h"
@@ -1170,7 +1173,15 @@ int main(int argc, char *argv[]) {
 	}
 #endif
 #ifdef Q_OS_ANDROID
-	qApp->installEventFilter(new bbq_back_key(&window));
+	bbq_back_key *const back = new bbq_back_key(&window);
+	qApp->installEventFilter(back);
+	QObject::connect(back, &bbq_back_key::leave_requested, &window, [] {
+		QNativeInterface::QAndroidApplication::runOnAndroidMainThread([] {
+			QJniObject(QNativeInterface::QAndroidApplication::context())
+			        .callMethod<jboolean>("moveTaskToBack", "(Z)Z", true);
+		});
+	});
+	bbq_back_key::take_from_android();
 #endif
 	bbq_tray_icon tray;
 
