@@ -36,6 +36,11 @@ public:
 	static QString station();
 	static void set_station(const QString &station_id);
 
+	/* Whether somebody has said not to mention power saving and the
+	 * widget again (sec 17.11). Written only by them saying so. */
+	static bool power_note_declined();
+	static void decline_power_note();
+
 	/*
 	 * The geocode DERIVED from that station, cached (sec 2.6.7.2).
 	 *

@@ -583,6 +583,31 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 	/* What the layout asks for before any system furniture is counted. */
 	m_base_margins = layout->contentsMargins();
 	layout->addWidget(m_verdict, 0);
+
+	m_power_note = new QWidget(this);
+	QLabel *power_text = new QLabel(
+	        tr("Power saving stops the home-screen widget from updating while this "
+	           "app is closed. To allow it, open Settings, then Battery, then "
+	           "Unrestricted."),
+	        m_power_note);
+	power_text->setWordWrap(true);
+	QPushButton *power_open = new QPushButton(tr("Settings..."), m_power_note);
+	QPushButton *power_no = new QPushButton(tr("Don't show again"), m_power_note);
+	for (QPushButton *button : {power_open, power_no}) {
+		button->setMinimumHeight(bbq_metrics_for(bbq_layout::mobile).control_height);
+	}
+	connect(power_open, &QPushButton::clicked, this, [] { bbq_open_app_settings(); });
+	connect(power_no, &QPushButton::clicked, this, [this] {
+		bbq_settings::decline_power_note();
+		show_power_note(false);
+	});
+	QGridLayout *power_layout = new QGridLayout(m_power_note);
+	power_layout->addWidget(power_text, 0, 0, 1, 2);
+	power_layout->addWidget(power_open, 1, 0);
+	power_layout->addWidget(power_no, 1, 1);
+	m_power_note->hide();
+	layout->addWidget(m_power_note, 0);
+
 	layout->addWidget(m_graph, 1);
 	/*
 	 * The controls go inside a scroll area, and that is what stops them
@@ -659,6 +684,7 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 		 */
 		if (state == Qt::ApplicationActive) {
 			follow_scheme();
+			show_power_note(bbq_background_held_back());
 		}
 	});
 
@@ -1164,7 +1190,7 @@ void bbq_main_window::set_layout(bbq_layout layout) {
 	 * supply it.
 	 */
 	m_root_layout->removeWidget(m_freshness_label);
-	m_root_layout->insertWidget(2, m_freshness_label, 0);
+	m_root_layout->insertWidget(m_root_layout->indexOf(m_graph) + 1, m_freshness_label, 0);
 	m_freshness_label->setContentsMargins(m_metrics.control_margin, 0,
 	                                      m_metrics.control_margin, 0);
 
@@ -1383,6 +1409,11 @@ void bbq_main_window::begin(const QString &station_id, const QString &geocode) {
 	 * the job back after a reboot.
 	 */
 	bbq_schedule_background_fetch();
+	show_power_note(bbq_background_held_back());
+}
+
+void bbq_main_window::show_power_note(bool held_back) {
+	m_power_note->setVisible(held_back && !bbq_settings::power_note_declined());
 }
 
 void bbq_main_window::follow_scheme() {

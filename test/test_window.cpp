@@ -15,6 +15,7 @@
 #include <QStandardPaths>
 #include <QAbstractItemView>
 #include <QLabel>
+#include <QPushButton>
 #include <QStyleHints>
 #include <QTemporaryDir>
 #include <QSignalSpy>
@@ -79,6 +80,7 @@ private slots:
 	void back_closes_what_is_open_before_it_leaves();
 	void a_list_on_a_phone_has_rows_a_finger_can_hit();
 	void a_place_already_chosen_is_not_asked_for();
+	void power_saving_is_mentioned_until_declined();
 	void a_dialog_keeps_the_keys_when_its_window_is_touched();
 	void initTestCase();
 	void a_fix_is_answered_exactly_once();
@@ -1600,6 +1602,36 @@ void test_window::a_place_already_chosen_is_not_asked_for() {
 	bbq_main_window window;
 	window.begin(QStringLiteral("ITESTPLACE"), QString());
 	QCOMPARE(window.m_verdict->text(), QStringLiteral("No forecast yet."));
+}
+
+void test_window::power_saving_is_mentioned_until_declined() {
+	QVERIFY(!bbq_settings::power_note_declined());
+	bbq_main_window window;
+	window.show();
+	QVERIFY(!window.m_power_note->isVisible());
+	window.show_power_note(true);
+	QVERIFY(window.m_power_note->isVisible());
+
+	/* Between the verdict and the graph, and everything else where it was. */
+	window.set_layout(bbq_layout::mobile);
+	const QLayout *rows = window.layout();
+	const int plot = rows->indexOf(window.m_graph);
+	QCOMPARE(rows->indexOf(window.m_verdict), plot - 2);
+	QCOMPARE(rows->indexOf(window.m_power_note), plot - 1);
+	QCOMPARE(rows->indexOf(window.m_freshness_label), plot + 1);
+
+	/* Allowed in the settings meanwhile, it goes, and nothing is stored. */
+	window.show_power_note(false);
+	QVERIFY(!window.m_power_note->isVisible());
+	QVERIFY(!bbq_settings::power_note_declined());
+
+	window.show_power_note(true);
+	const QList<QPushButton *> buttons = window.m_power_note->findChildren<QPushButton *>();
+	QCOMPARE(buttons.size(), 2);
+	buttons.last()->click();
+	QVERIFY(!window.m_power_note->isVisible());
+	window.show_power_note(true);
+	QVERIFY2(!window.m_power_note->isVisible(), "it came back after being declined");
 }
 
 void test_window::back_closes_what_is_open_before_it_leaves() {

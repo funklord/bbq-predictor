@@ -239,6 +239,11 @@ private:
 	class QDialog *make_pin_dialog();
 	QLabel *m_verdict;
 	QLabel *m_freshness_label;
+
+	/* Power saving is keeping the home-screen widget from updating (sec
+	 * 17.11). Asked again whenever the app comes to the front. */
+	QWidget *m_power_note = nullptr;
+	void show_power_note(bool held_back);
 	bbq_forecast_graph *m_graph;
 	bbq_wu_feed *m_feed;
 	/*

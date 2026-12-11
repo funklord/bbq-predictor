@@ -183,6 +183,14 @@ bool bbq_widget_scrim_is_bounded(const QColor &scrim, const QColor &ink);
 void bbq_schedule_background_fetch();
 
 /*
+ * Whether a widget is on the home screen and power saving keeps Android
+ * from running that fetch (sec 17.11), and the page where it can be
+ * allowed. No, and nothing, off Android.
+ */
+bool bbq_background_held_back();
+void bbq_open_app_settings();
+
+/*
  * Tell the job that ran the background fetch that it is done, so Android
  * can end it and its process (sec 17.7). Called by main() once the fetch
  * and the widget's picture are finished. A no-op off Android.

@@ -39,6 +39,7 @@ const char *const key_theme = "theme";
 /* Where published files are fetched from (project.md sec 16.38.3). */
 const char *const key_server_hosts = "server_hosts";
 const char *const key_steadiness = "graph/scale_steadiness";
+const char *const key_power_note = "power_note";
 
 } // namespace
 
@@ -212,4 +213,12 @@ void bbq_settings::set_layout(const QString &preference) {
 
 QString bbq_settings::location() {
 	return open().fileName();
+}
+
+bool bbq_settings::power_note_declined() {
+	return open().value(QString::fromLatin1(key_power_note)).toString() == QLatin1String("no");
+}
+
+void bbq_settings::decline_power_note() {
+	open().setValue(QString::fromLatin1(key_power_note), QStringLiteral("no"));
 }

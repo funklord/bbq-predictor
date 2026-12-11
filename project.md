@@ -1026,7 +1026,7 @@ it.
 | Weather Underground | The brief. First, per sec 2.7 | Endpoints (sec 2.6) |
 | MET Norway | Free, no key; nowcast is radar-based and sub-hourly, with its best coverage over the Nordics | Nowcast area and cadence; the mandatory identifying User-Agent, which they enforce |
 | Open-Meteo | Free, no key; publishes sub-hourly series for Europe and North America off high-resolution models | Which regions genuinely get sub-hourly, and the licence terms for the intended use |
-| SMHI | Sweden's own, open and key-less | Whether resolution beats what the others already give here |
+| SMHI | Sweden's own, open and key-less | Measured 2026-12-11: `snow1g` is hourly, then coarser, so it adds nothing here |
 
 Two things to keep in mind while evaluating. **A provider with clean
 terms is worth more than a marginally better curve**, since WU already
@@ -1263,8 +1263,7 @@ Two things follow:
 
 - **The compositing model comes before any painting.** The joins between
   bands must not read as joins, which is a resampling and alignment
-  question, not a pen-width question. It is designed in sec 3.1 to 3.7
-  and not yet implemented.
+  question, not a pen-width question. It is sec 3.1 to 3.7.
 - **Normalising is the first thing the model does, and it is not
   cosmetic.** Sec 2.6.2 measured what arrives: one band with no UTC
   field, one in reverse order, and three different rain quantities --
@@ -10580,12 +10579,12 @@ run with the app closed every 7 to 17 minutes of an evening the phone
 was in use. After the restart there was no job at all, and the widget
 had stood still for three days.
 
-**Asleep and in power saving it waits**, which answers sec 17.7's open
-question about One UI. That night, charging, with power saving on, the
-job was due and its network refused (`blocked=APP_BACKGROUND|OEM_DENY`,
+**In power saving it waits, awake or asleep**, which answers sec 17.7's
+open question about One UI. That night, charging, with power saving on,
+the job was due and its network refused (`blocked=APP_BACKGROUND|OEM_DENY`,
 as for 12 other apps). Setting the app's battery use to *Unrestricted*
-in Android's settings is the way round both, and it is the holder's
-choice rather than something to ask every user for.
+in Android's settings is the way round it, and sec 17.11 has the app say
+so.
 
 The job is not persisted, since that needs RECEIVE_BOOT_COMPLETED, and
 this was accepted as costing "a single launch". It costs every fetch
@@ -10602,6 +10601,19 @@ Measured on an API 33 emulator, the widget placed and the phone
 rebooted: "none pending, scheduled by the widget", and the job waiting,
 with the app never opened. Forced, it fetched, drew and ended
 normally, still scheduled.
+
+### 17.11 Power saving is said, with the way round it
+
+The holder's Fold has power saving on for good, and there the job's
+network was refused all of one night, awake and asleep. The widget then
+moves only when the app is opened, and nothing said why or what to do.
+
+The window says it, in one line under the verdict, when a widget is
+placed, power saving is on and the app's battery use is not set to
+Unrestricted. One button opens the app's page in Android's settings, the
+other ends it for good. Asked again each time the app comes to the front,
+so allowing it takes the line away. A direct request to be exempted needs
+a permission that Play grants to few, and is not made.
 
 ### 17.8 The eglSurface wait beerssh found does not reach here
 

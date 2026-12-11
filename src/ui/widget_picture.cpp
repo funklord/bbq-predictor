@@ -661,6 +661,28 @@ void bbq_write_widget_picture_from(const bbq_composite &composite,
 #endif
 }
 
+bool bbq_background_held_back() {
+#ifdef Q_OS_ANDROID
+	const QJniObject context = QNativeInterface::QAndroidApplication::context();
+	return context.isValid() && QJniObject::callStaticMethod<jboolean>(
+	                                    "se/vibes/bbq_predictor/GraphWidget", "heldBack",
+	                                    "(Landroid/content/Context;)Z", context.object());
+#else
+	return false;
+#endif
+}
+
+void bbq_open_app_settings() {
+#ifdef Q_OS_ANDROID
+	const QJniObject context = QNativeInterface::QAndroidApplication::context();
+	if (context.isValid()) {
+		QJniObject::callStaticMethod<void>("se/vibes/bbq_predictor/GraphWidget",
+		                                   "openSettings",
+		                                   "(Landroid/content/Context;)V", context.object());
+	}
+#endif
+}
+
 void bbq_schedule_background_fetch() {
 #ifdef Q_OS_ANDROID
 	QJniObject context = QNativeInterface::QAndroidApplication::context();

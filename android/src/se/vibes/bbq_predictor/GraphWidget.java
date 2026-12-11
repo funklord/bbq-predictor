@@ -10,7 +10,10 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.text.format.DateUtils;
 import android.widget.RemoteViews;
 
@@ -123,6 +126,33 @@ public class GraphWidget extends AppWidgetProvider {
 
 		/* A null array is the question failing, not an answer. */
 		return ids == null || ids.length > 0;
+	}
+
+	/*
+	 * Whether power saving is holding this package's background work back
+	 * while a widget waits for it (project.md sec 17.11). "Unrestricted"
+	 * under the app's battery setting is what the second question asks.
+	 *
+	 * Only a definite yes: unlike anyPlaced, a wrong one puts a complaint
+	 * on somebody's screen.
+	 */
+	public static boolean heldBack(Context context) {
+		if (context == null) {
+			return false;
+		}
+		PowerManager power =
+		        (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+		return power != null && power.isPowerSaveMode()
+		        && !power.isIgnoringBatteryOptimizations(context.getPackageName())
+		        && anyPlaced(context);
+	}
+
+	/* This app's page in Android's settings, where Battery is. */
+	public static void openSettings(Context context) {
+		Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+		        Uri.fromParts("package", context.getPackageName(), null));
+		intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+		context.startActivity(intent);
 	}
 
 	/*
