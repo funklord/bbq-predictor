@@ -18793,7 +18793,7 @@ that number, which differs only in the applet's icons.
 IJOHAN69, its data kept. It has not yet done a round from the server or
 scheduled its background job, because it was asleep when launched.
 **Next** (answered 2026-12-11 in sec 16.138: the path works from the
-internet, and the phone denies the app mobile data): the holder opens the app on mobile data for a minute; then
+internet, and the app reached vibes.se over mobile data at 19:00:50): the holder opens the app on mobile data for a minute; then
 read its archive over adb (`run-as se.vibes.bbq_predictor`) for
 `head/IJOHAN69` in `server_state` and rows in `server_month`. That is
 the proof of access from the internet, and it schedules the widget's
@@ -18867,7 +18867,7 @@ Android is asked for the density instead, `getDisplayMetrics().density`,
 and the larger of the two is used. Seen on the API 33 emulator: 272 by
 462 before, and at 2.625 times that after, the labels sharp.
 
-## 16.138 vibes.se answers from the internet; the Fold denies the app mobile data
+## 16.138 vibes.se answers from the internet, and the Fold reaches it on mobile data
 
 Measured 2026-12-11 with the holder's word ("open on mobile data"), the
 Fold running 0.80. It answers sec 16.134's **Next**, in two halves.
@@ -18905,6 +18905,22 @@ mobile data, and where that is allowed. `getActiveNetworkInfo()`'s
 BLOCKED is the question: deprecated, and the one place Android tells the
 asking app, since `getActiveNetwork()` answers a blocked app with null,
 the same as no network. Asked only after a failure, never to guess one.
+
+**Corrected the same evening, and answered.** 0x80 is not about mobile
+data: at 19:08 the app, in the background, was `BLOCKED ... c0` on the
+Wi-Fi network (netId 148) as well, so Samsung's rule bars the app from
+the network whenever it is not in front, whatever the network. The 17:53
+reading above, "while in front", rested on `am start`; with the screen
+off that likely did not bring the app up (a screenshot from the next run
+showed the home screen). So what kept the app off cellular is not shown
+by these runs. **The holder then allowed the app mobile data and ran the
+test by hand**: Wi-Fi off, the app opened, Wi-Fi on. The app's server
+state records a success at 19:00:50, and Wi-Fi came back as a new
+network at 19:03:14 (`created=18:03:14Z`), so the app reached vibes.se
+over mobile data. What it does not show is that no other Wi-Fi network
+was up at 19:00:50; the holder switching Wi-Fi off is the rest of it.
+f518924's message is right only where Android says BLOCKED for the app
+in front; a background block reads the same and is no fault.
 
 **Do not turn a phone's Wi-Fi off from a script on the phone.** The
 third such run, 2026-12-11 18:06 (`nohup sh -c "svc wifi disable; ...;
