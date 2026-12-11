@@ -1,3 +1,16 @@
+bbq-predictor (0.80) unstable; urgency=low
+
+  * Graph only puts away everything but the graph, and is remembered.
+  * Grilling... says what weather and hours make a good grilling window;
+    the shaded windows and the verdict follow it.
+  * On a phone: Back while a list opens no longer freezes the app, a new
+    wallpaper no longer restarts it, lists have rows a finger can hit,
+    and the app says when power saving keeps the widget from updating.
+  * The station box's hint is readable in the dark theme.
+  * The version is 0.80, set by how near the program is to done.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Fri, 11 Dec 2026 16:59:21 +0100
+
 bbq-predictor (0.10-002) unstable; urgency=low
 
   * On a phone, the widget always shows when its picture was drawn.

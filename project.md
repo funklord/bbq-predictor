@@ -3684,17 +3684,14 @@ error about a station and a geocode that nobody had been asked for.
 
 ### 7.6 Another cook can say so
 
-Status:  open -- built 2026-12-11 AHEAD OF THE HOLDER'S WORD
+Status:  settled 2026-12-11, by the holder: keep it
 
-**This was the holder's to decide, and was built before they did.** Sec
-16.131 named it a question for them -- the archive scores verdicts with
-the same policy, so a cook's thresholds could change what archived
-scores mean -- and named the likely shape, display-only with the archive
-keeping the defaults. The session that built it (c8594d7) found that
-entry only afterwards. What is below is that shape exactly; if the
-holder wants it otherwise, or not at all, `git revert c8594d7` takes it
-out whole, and a pinned `grill/` key left in a settings file is then
-ignored.
+**Kept, on the holder's word of 2026-12-11.** Sec 16.131 had named this
+a question for them -- the archive scores verdicts with the same policy,
+so a cook's thresholds could change what archived scores mean -- and
+the likely shape, display-only with the archive keeping the defaults. It
+was built in that shape (c8594d7) before that entry was found, the
+holder was asked, and kept it.
 
 Sec 7.1's table was one cook's answers, and the README listed that as
 not there yet. Since 2026-12-11 "Grilling...", beside "Grill windows",
@@ -18802,8 +18799,8 @@ the proof of access from the internet, and it schedules the widget's
 background fetch.
 
 **Open for the holder:** whole-degree scoring and the scoring epoch
-(sec 16.94.2, 16.120.5) with configurable grilling thresholds -- the
-last built 2026-12-11 ahead of their word, display-only (sec 7.6); the
+(sec 16.94.2, 16.120.5) -- configurable grilling thresholds, asked
+with them, are settled: built display-only and kept (sec 7.6); the
 Fold's background fetch over half an hour; the API 29 slider on the
 Note 9 with a service on (sec 9.2); `hull tag -d` of the two
 `bbq-boot-*` images (sec 15.12.5), refused to this session; and
