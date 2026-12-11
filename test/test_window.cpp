@@ -1594,6 +1594,9 @@ void test_window::a_list_on_a_phone_has_rows_a_finger_can_hit() {
 		 * on dark blue, and a desktop's are fine. */
 		QVERIFY(shown.isBrushSet(QPalette::Active, QPalette::Highlight));
 		QVERIFY(shown.isBrushSet(QPalette::Active, QPalette::HighlightedText));
+		/* The hint in an empty box: near black on black it was. */
+		QVERIFY(std::abs(shown.color(QPalette::PlaceholderText).lightness() -
+		                 shown.color(QPalette::Base).lightness()) > 80);
 	}
 	bbq_theme_apply(bbq_theme::automatic);
 }

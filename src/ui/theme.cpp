@@ -138,6 +138,7 @@ QPalette palette_for_scheme(Qt::ColorScheme scheme) {
 		 * drop-down was black on dark blue. */
 		palette.setColor(QPalette::Highlight, QColor(0x2f, 0x6f, 0xb5));
 		palette.setColor(QPalette::HighlightedText, QColor(0xff, 0xff, 0xff));
+		palette.setColor(QPalette::PlaceholderText, QColor(0x6a, 0x6e, 0x72));
 		return palette;
 	}
 
@@ -164,6 +165,7 @@ QPalette palette_for_scheme(Qt::ColorScheme scheme) {
 	/* Disabled text has to stay legibly dimmer, not vanish. */
 	const QColor faded(0x7a, 0x7e, 0x82);
 
+	palette.setColor(QPalette::PlaceholderText, QColor(0x92, 0x96, 0x9a));
 	palette.setColor(QPalette::Disabled, QPalette::WindowText, faded);
 	palette.setColor(QPalette::Disabled, QPalette::Text, faded);
 	palette.setColor(QPalette::Disabled, QPalette::ButtonText, faded);
