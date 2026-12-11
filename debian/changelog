@@ -1,3 +1,12 @@
+bbq-predictor (0.10-001) unstable; urgency=low
+
+  * In a terminal that shows pictures, the graph is drawn at the
+    terminal's own resolution.
+  * On a phone, the widget says how old its picture is when there is no
+    network, and its background picture is as sharp as the applet's.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Fri, 11 Dec 2026 02:12:25 +0100
+
 bbq-predictor (0.10) unstable; urgency=low
 
   * Find watches the place it found, and the first start picks a nearby

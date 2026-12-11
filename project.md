@@ -18645,7 +18645,7 @@ Fold's background fetch over half an hour; the API 29 slider on the
 Note 9 with a service on (sec 9.2); `hull tag -d` of the two
 `bbq-boot-*` images (sec 15.12.5), refused to this session; and
 nothing about `VERSION` any more: 0.10 since 2026-12-11, versionCode
-10000, by the guidelines' *Version numbers*.
+10000 and up, by the guidelines' *Version numbers*.
 
 **Built since, 2026-12-10:** bbq-predictor in a terminal, through qtty,
 with a graphics view and a text view (sec 4.4).
