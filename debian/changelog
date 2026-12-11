@@ -1,3 +1,18 @@
+bbq-predictor (0.10) unstable; urgency=low
+
+  * Find watches the place it found, and the first start picks a nearby
+    station that answers.
+  * A station that has gone quiet still gets a forecast, from its position
+    in the archive.
+  * No grilling window is denied only as far as the forecast reaches.
+  * The window follows the desktop when it turns dark or light, and
+    --tui runs it in a terminal.
+  * On a phone: Back closes what is open before it leaves, the readout is
+    under the finger, and the widget keeps updating after a restart.
+  * Versions are 0.10 and, for a later build of it, 0.10-001.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Fri, 11 Dec 2026 01:53:58 +0100
+
 bbq-predictor (0.1.0-10) unstable; urgency=low
 
   * BBQ_KEEP_STATIONS in /etc/default/bbq-predictor names stations the
