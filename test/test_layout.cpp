@@ -20,7 +20,7 @@ private slots:
 	void anything_else_means_auto();
 	void mobile_shows_less_time_not_smaller_time();
 	void mobile_spaces_its_ticks_further_apart();
-	void mobile_stacks_its_controls_and_makes_them_hittable();
+	void mobile_stacks_its_controls();
 	void mobile_draws_heavier_for_an_arm_s_length();
 	void desktop_is_the_untouched_default();
 	void the_plot_runs_to_the_edge_and_the_controls_do_not();
@@ -158,19 +158,13 @@ void test_layout::mobile_spaces_its_ticks_further_apart() {
 	}
 }
 
-void test_layout::mobile_stacks_its_controls_and_makes_them_hittable() {
+void test_layout::mobile_stacks_its_controls() {
 	const bbq_metrics mobile = bbq_metrics_for(bbq_layout::mobile);
 
 	QVERIFY2(mobile.stack_controls,
 	         "mobile does not stack, so the shape is only a font size -- "
 	         "which is exactly what it was on the first attempt");
 
-	/*
-	 * 44 points is the usual floor for something a finger has to find.
-	 * Asserted as a floor rather than a value, so tuning it upward is
-	 * not a test failure.
-	 */
-	QVERIFY(mobile.control_height >= 40);
 	QCOMPARE(bbq_metrics_for(bbq_layout::desktop).stack_controls, false);
 }
 

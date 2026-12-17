@@ -18,6 +18,7 @@
 #endif
 
 #include "cli/options.h"
+#include "qtkit/qtkit_style.h"
 #include "ui/accessibility.h"
 #include "ui/back_key.h"
 #ifdef BBQ_PORTAL
@@ -593,6 +594,14 @@ int main(int argc, char *argv[]) {
 	 */
 	if (draws) {
 		QGuiApplication::setDesktopFileName(QStringLiteral("se.vibes.bbq-predictor"));
+	}
+
+	/*
+	 * Before the window, which reads its margins as it is made. Not in a
+	 * terminal, where four pixels are four cells (sec 10.9).
+	 */
+	if (draws && !in_terminal) {
+		qtkit_style::install(*static_cast<QApplication *>(app.get()));
 	}
 
 	/*

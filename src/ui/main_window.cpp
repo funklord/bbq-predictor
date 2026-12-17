@@ -1,6 +1,5 @@
 #include "ui/main_window.h"
 
-#include "ui/flow_layout.h"
 #include "ui/widget_picture.h"
 #include "ui/tray_icon.h"
 
@@ -17,7 +16,6 @@
 #include <QTimer>
 #include <QDateTime>
 #include <QCheckBox>
-#include <QAbstractItemView>
 #include <QComboBox>
 #include <QSignalBlocker>
 #include <QSlider>
@@ -29,7 +27,6 @@
 #include <QLabel>
 #include <QInputDialog>
 #include <QListWidget>
-#include <QStyledItemDelegate>
 #include <QDialogButtonBox>
 #include <QDialog>
 #include <QFormLayout>
@@ -42,6 +39,9 @@
 #include <QFrame>
 #include <QVBoxLayout>
 #include <QWindow>
+
+#include "qtkit/qtkit_flow_layout.h"
+#include "qtkit/qtkit_style.h"
 
 #include "graph/forecast_graph.h"
 #include "graph/interpolate.h"
@@ -90,44 +90,6 @@ QString bbq_smoothing_name(int seconds) {
  * although it is quiet (sec 14.2.2). Each costs a round of requests.
  */
 const size_t stations_tried = 4;
-
-} // namespace
-
-namespace {
-
-/* Rows no lower than a control (project.md sec 10.9). */
-class tall_rows : public QStyledItemDelegate {
-public:
-	tall_rows(int height, QObject *parent) : QStyledItemDelegate(parent), m_height(height) {
-	}
-
-	QSize sizeHint(const QStyleOptionViewItem &option,
-	               const QModelIndex &index) const override {
-		const QSize wanted = QStyledItemDelegate::sizeHint(option, index);
-		return wanted.expandedTo(QSize(0, m_height));
-	}
-
-private:
-	const int m_height;
-};
-
-/*
- * A drop-down's box was given the height a finger needs and its list was
- * not: 27 dp a row on a phone, where 44 was asked for.
- */
-void give_rows_height(QAbstractItemView *view, int height) {
-	QAbstractItemDelegate *before = view->itemDelegate();
-	if (height > 0) {
-		view->setItemDelegate(new tall_rows(height, view));
-	} else if (dynamic_cast<tall_rows *>(before) != nullptr) {
-		view->setItemDelegate(new QStyledItemDelegate(view));
-	} else {
-		return;
-	}
-	if (dynamic_cast<tall_rows *>(before) != nullptr) {
-		delete before;
-	}
-}
 
 } // namespace
 
@@ -607,7 +569,9 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 	/* Ours and not the graph's: the widget's picture is the graph with its
 	 * children, and would have had a button in it. */
 	m_controls_back = new QPushButton(tr("Show controls"), this);
-	m_controls_back->setMinimumHeight(bbq_metrics_for(bbq_layout::mobile).control_height);
+	/* A finger's size on every phone, whichever layout was chosen there. */
+	const int finger_height = qtkit_finger() ? qtkit_style::k_target : 0;
+	m_controls_back->setMinimumHeight(finger_height);
 	m_controls_back->hide();
 	connect(m_controls_back, &QPushButton::clicked, this, [this] {
 		bbq_settings::set_graph_only(false);
@@ -636,7 +600,7 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 	QPushButton *power_open = new QPushButton(tr("Settings..."), m_power_note);
 	QPushButton *power_no = new QPushButton(tr("Don't show again"), m_power_note);
 	for (QPushButton *button : {power_open, power_no}) {
-		button->setMinimumHeight(bbq_metrics_for(bbq_layout::mobile).control_height);
+		button->setMinimumHeight(finger_height);
 	}
 	connect(power_open, &QPushButton::clicked, this, [] { bbq_open_app_settings(); });
 	connect(power_no, &QPushButton::clicked, this, [this] {
@@ -873,10 +837,6 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 		which.setWindowTitle(tr("Find stations"));
 		which.setLabelText(tr("Which one?"));
 		which.setComboBoxItems(names);
-		for (QComboBox *box : which.findChildren<QComboBox *>()) {
-			box->setMinimumHeight(m_metrics.control_height);
-			give_rows_height(box->view(), m_metrics.control_height);
-		}
 		if (which.exec() != QDialog::Accepted) {
 			return;
 		}
@@ -1090,8 +1050,7 @@ void bbq_main_window::set_layout(bbq_layout layout) {
 	/*
 	 * The controls change SHAPE, not just size. On a phone the row
 	 * becomes six things a couple of millimetres wide, which is a row
-	 * nobody can use, so it wraps and each item gets a height a finger
-	 * can find.
+	 * nobody can use, so it wraps.
 	 */
 	/*
 	 * The old arrangement goes before the new one is built. Deleting
@@ -1100,12 +1059,12 @@ void bbq_main_window::set_layout(bbq_layout layout) {
 	 */
 	delete m_controls->layout();
 
-	for (QWidget *item : m_control_items) {
-		item->setMinimumHeight(metrics.control_height);
-		if (QComboBox *box = qobject_cast<QComboBox *>(item)) {
-			give_rows_height(box->view(), metrics.control_height);
-		}
-	}
+	/*
+	 * The style's, so dialogs and drop-down lists have it as well, and
+	 * only where there is a finger: this shape is also what somebody
+	 * picks for a narrow window under a mouse (sec 10.9).
+	 */
+	qtkit_set_touch(layout == bbq_layout::mobile);
 
 	if (!m_wide_controls) {
 		/*
@@ -1117,7 +1076,9 @@ void bbq_main_window::set_layout(bbq_layout layout) {
 		QGridLayout *grid = new QGridLayout(m_controls);
 		grid->setContentsMargins(m_metrics.control_margin, 0,
 		                         m_metrics.control_margin, 0);
-		grid->setSpacing(8);
+		if (qtkit_finger()) {
+			grid->setSpacing(8);
+		}
 
 		/*
 		 * The value column takes the slack, so the fields shrink with
@@ -1186,7 +1147,8 @@ void bbq_main_window::set_layout(bbq_layout layout) {
 		 * wrapping costs plot rather than reachability, and only at
 		 * widths where the alternative was losing controls entirely.
 		 */
-		bbq_flow_layout *row = new bbq_flow_layout(m_controls, m_spacing_across, m_spacing_down);
+		qtkit_flow_layout *row =
+		        new qtkit_flow_layout(m_controls, 0, m_spacing_across, m_spacing_down);
 		row->setContentsMargins(m_metrics.control_margin, 0,
 		                        m_metrics.control_margin, 0);
 
@@ -2304,8 +2266,6 @@ QDialog *bbq_main_window::make_pin_dialog() {
 		item->setCheckState(one.pinned ? Qt::Checked : Qt::Unchecked);
 	}
 
-	give_rows_height(list, m_metrics.control_height);
-
 	QDialogButtonBox *buttons = new QDialogButtonBox(
 	        QDialogButtonBox::Ok | QDialogButtonBox::Cancel, dialog);
 	connect(buttons, &QDialogButtonBox::accepted, dialog, &QDialog::accept);
@@ -2455,8 +2415,6 @@ QDialog *bbq_main_window::make_grill_dialog() {
 #ifdef Q_OS_ANDROID
 		bbq_describe_by_label(box, label);
 #endif
-		box->setMinimumHeight(m_metrics.control_height);
-		give_rows_height(box->view(), m_metrics.control_height);
 		form->addRow(named, box);
 		boxes.push_back(box);
 	}

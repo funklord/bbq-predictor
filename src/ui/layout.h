@@ -71,7 +71,6 @@ struct bbq_metrics {
 	 */
 	int control_margin = 0;
 
-	int control_height = 0;
 	bool stack_controls = false;
 
 	/*

@@ -117,7 +117,6 @@ SOURCES += \
 	src/ui/layout.cpp \
 	src/ui/locator.cpp \
 	src/ui/theme.cpp \
-	src/ui/flow_layout.cpp \
 	src/ui/back_key.cpp \
 	src/ui/widget_picture.cpp \
 	src/ui/main_window.cpp \
@@ -135,7 +134,6 @@ HEADERS += \
 	src/ui/layout.h \
 	src/ui/locator.h \
 	src/ui/theme.h \
-	src/ui/flow_layout.h \
 	src/ui/back_key.h \
 	src/ui/widget_picture.h \
 	src/ui/main_window.h \
@@ -162,6 +160,10 @@ HEADERS += \
 	LIBS += $$BBQ_QTTY_LIB
 	PRE_TARGETDEPS += $$BBQ_QTTY_LIB
 }
+
+# --- what the GUIs of this workspace share (project.md sec 10.9) -----------
+# After SOURCES, HEADERS and QT, as qtkit.pri asks.
+include(qtkit/qtkit.pri)
 
 # At the end, after every INCLUDEPATH. Built from build/, qmake looks for a
 # header one directory too high first, and where ~/src/qtty sits beside

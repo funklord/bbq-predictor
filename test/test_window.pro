@@ -19,7 +19,6 @@ SOURCES += test_window.cpp \
 	$$PWD/../src/ui/main_window.cpp \
 	$$PWD/../src/ui/theme.cpp \
 	$$PWD/../src/ui/tray_icon.cpp \
-	$$PWD/../src/ui/flow_layout.cpp \
 	$$PWD/../src/ui/back_key.cpp \
 	$$PWD/../src/ui/widget_picture.cpp \
 	$$PWD/../src/wu/client.cpp \
@@ -44,7 +43,6 @@ HEADERS += \
 	$$PWD/../src/ui/main_window.h \
 	$$PWD/../src/ui/theme.h \
 	$$PWD/../src/ui/tray_icon.h \
-	$$PWD/../src/ui/flow_layout.h \
 	$$PWD/../src/ui/back_key.h \
 	$$PWD/../src/ui/widget_picture.h \
 	$$PWD/../src/wu/client.h \
@@ -57,3 +55,5 @@ HEADERS += \
 	$$PWD/../src/wire/vendor/situ.h \
 	$$PWD/../src/wire/vendor/situ.hpp \
 	$$PWD/../src/wu/key_source.h
+
+include($$PWD/../qtkit/qtkit.pri)

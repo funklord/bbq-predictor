@@ -81,11 +81,11 @@ bbq_metrics bbq_metrics_for(bbq_layout layout) {
 	metrics.window_after_s = 10 * 3600;
 
 	/*
-	 * Controls stack, and are tall enough to hit. A row that fits a
-	 * desktop window becomes six things two millimetres wide on a
-	 * phone, which is a row nobody can use.
+	 * Controls stack. A row that fits a desktop window becomes six
+	 * things two millimetres wide on a phone, which is a row nobody can
+	 * use. How tall each is belongs to the finger and not to this shape,
+	 * so qtkit's style says it (sec 10.9).
 	 */
-	metrics.control_height = 44;
 	metrics.stack_controls = true;
 
 	/*

@@ -264,9 +264,10 @@ all: $(APPLET_ARTIFACT) $(SERVE_ARTIFACT) $(PUBLISH_ARTIFACT)
 # real one -- a checkout owned by another uid, "dubious ownership" -- read
 # as an export. A submodule present at another commit is left alone:
 # that is somebody's work, and moving a pin is a reviewed commit.
-# qtty puts the window in a terminal (sec 4.4) and is asked for only where
+# qtkit is in the window, so a server-only build does without it; qtty
+# puts the window in a terminal (sec 4.4) and is asked for only where
 # that is built.
-SUBMODULE_PATHS = monocypher $(if $(QTTY_LIB),qtty)
+SUBMODULE_PATHS = monocypher $(if $(filter 1,$(SERVER_ONLY)),,qtkit) $(if $(QTTY_LIB),qtty)
 
 submodules:
 	@missing=''; \

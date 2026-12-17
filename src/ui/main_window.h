@@ -211,8 +211,9 @@ private:
 	 */
 	bool m_wide_controls = false;
 
-	int m_spacing_across = 6;
-	int m_spacing_down = 6;
+	/* -1 is the style's own gap. */
+	int m_spacing_across = -1;
+	int m_spacing_down = -1;
 
 	/* Which shape a window this wide should be wearing. */
 	bool wants_wide_controls() const;

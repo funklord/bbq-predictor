@@ -37,7 +37,8 @@
 #include "model/composite.h"
 #include "store/history.h"
 #include "ui/layout.h"
-#include "ui/flow_layout.h"
+#include "qtkit/qtkit_flow_layout.h"
+#include "qtkit/qtkit_style.h"
 #include "ui/locator.h"
 #include "ui/main_window.h"
 #include "ui/tray_icon.h"
@@ -81,6 +82,7 @@ class test_window : public QObject {
 private slots:
 	void the_window_follows_the_device_into_the_dark();
 	void back_closes_what_is_open_before_it_leaves();
+	void a_mouse_gets_controls_of_a_desktops_height();
 	void a_list_on_a_phone_has_rows_a_finger_can_hit();
 	void a_place_already_chosen_is_not_asked_for();
 	void power_saving_is_mentioned_until_declined();
@@ -1153,7 +1155,7 @@ void test_window::a_wrapping_row_asks_its_height_at_its_own_preferred_width() {
 	 * width is smaller than that or it could never wrap at all.
 	 */
 	QWidget host;
-	bbq_flow_layout *row = new bbq_flow_layout(&host, 6);
+	qtkit_flow_layout *row = new qtkit_flow_layout(&host, 0, 6, 6);
 
 	for (int i = 0; i < 8; ++i) {
 		QLabel *item = new QLabel(QStringLiteral("control %1").arg(i), &host);
@@ -1569,7 +1571,55 @@ void test_window::the_window_follows_the_device_into_the_dark() {
  * press of the button twice over. What it returns is what decides whether
  * Qt puts the app in the background.
  */
+void test_window::a_mouse_gets_controls_of_a_desktops_height() {
+	/*
+	 * In BOTH shapes (sec 10.9): the phone's is what somebody picks for a
+	 * narrow window too, and gave every control there a finger's 44
+	 * pixels. Beside a plain button of the same style, so the font here
+	 * does not matter.
+	 */
+	const auto no_devices = qScopeGuard([]() {
+		qtkit_set_touch(false);
+		qtkit_set_finger(-1);
+	});
+	qtkit_set_finger(0);
+	bbq_main_window window;
+	QPushButton plain(QStringLiteral("Find..."));
+	const int most = plain.sizeHint().height() + 4;
+	QVERIFY2(most < 40, qPrintable(QString::number(most)));
+
+	for (const bbq_layout shape : {bbq_layout::desktop, bbq_layout::mobile}) {
+		window.set_layout(shape);
+		window.resize(shape == bbq_layout::mobile ? 420 : 1000, 860);
+		window.show();
+		QCoreApplication::processEvents();
+		int seen = 0;
+		for (const QWidget *one : window.findChildren<QWidget *>()) {
+			if (qobject_cast<const QComboBox *>(one) == nullptr &&
+			    qobject_cast<const QPushButton *>(one) == nullptr) {
+				continue;
+			}
+			if (!one->isVisible()) {
+				continue;
+			}
+			++seen;
+			QVERIFY2(one->height() <= most,
+			         qPrintable(QStringLiteral("%1 is %2 tall, a button is %3")
+			                            .arg(QLatin1String(one->metaObject()->className()))
+			                            .arg(one->height())
+			                            .arg(plain.sizeHint().height())));
+		}
+		QVERIFY2(seen >= 6, "too few controls were looked at");
+		QCOMPARE(window.layout()->contentsMargins().top(), qtkit_style::k_gap);
+	}
+}
+
 void test_window::a_list_on_a_phone_has_rows_a_finger_can_hit() {
+	const auto no_devices = qScopeGuard([]() {
+		qtkit_set_touch(false);
+		qtkit_set_finger(-1);
+	});
+	qtkit_set_finger(1);
 	bbq_main_window window;
 	const auto shortest = [&window]() {
 		int least = 1000;
@@ -1584,9 +1634,12 @@ void test_window::a_list_on_a_phone_has_rows_a_finger_can_hit() {
 	const int before = shortest();
 	QVERIFY2(before > 0 && before < 40, qPrintable(QString::number(before)));
 	window.set_layout(bbq_layout::mobile);
-	QCOMPARE(shortest(), bbq_metrics_for(bbq_layout::mobile).control_height);
+	QCOMPARE(shortest(), qtkit_style::k_target);
 	window.set_layout(bbq_layout::mobile);
-	QCOMPARE(shortest(), bbq_metrics_for(bbq_layout::mobile).control_height);
+	QCOMPARE(shortest(), qtkit_style::k_target);
+	for (const QComboBox *box : window.findChildren<QComboBox *>()) {
+		QVERIFY(box->sizeHint().height() >= qtkit_style::k_target);
+	}
 	window.set_layout(bbq_layout::desktop);
 	QVERIFY(shortest() < 40);
 
@@ -2023,6 +2076,7 @@ int main(int argc, char *argv[]) {
 	qputenv("XDG_DATA_HOME", scratch.filePath("data").toLocal8Bit());
 
 	QApplication app(argc, argv);
+	qtkit_style::install(app);       /* as main.cpp does */
 	test_window suite;
 	return QTest::qExec(&suite, argc, argv);
 }

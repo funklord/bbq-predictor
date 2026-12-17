@@ -1673,12 +1673,9 @@ serves it, and the files still answer.
 25 seconds, so the question is asynchronous: the window opens on what is
 known and changes when told. No bus is asked where none is named.
 
-**Not through qtkit**, where the same question lives and is tested. It is
-asked synchronously there, and qtkit's `theme.cpp` and `flow_layout.cpp`
-have the names of two files here: qmake writes objects into one flat
-directory, so each pair was one object and neither linked. Taking qtkit
-whole, in place of those two files, is the move that would make sense,
-and is a harmonizing one.
+**Not through qtkit**, where the same question lives and is tested,
+because it is asked synchronously there. qtkit is vendored for its style
+and its flow layout (sec 10.9); its theme is not taken.
 
 Checked with the program and a portal played on a bus of its own, with no
 desktop file to fall back on: 1 gives the dark plot, 2 and 0 the light.
@@ -3980,7 +3977,6 @@ mobile value has a reason that is not "bigger":
 | Time window | -3 h to +21 h | -2 h to +10 h | the same span on a narrower screen is the same data drawn thinner, and resolution is this graph's whole claim |
 | Tick step | 3 h | 6 h | three-hourly labels collide at that width, and a collided label is worse than a missing one |
 | Controls | one row | two columns | ten things in a row on a phone are two millimetres wide each |
-| Control height | natural | 44 px | a finger is not a cursor |
 | Marks and line | 2.0 / 2.0 | 3.0 / 2.6 | a phone is held further from the eye than a monitor sits from it |
 
 ### 10.1 The device decides, the configuration overrules
@@ -4319,14 +4315,28 @@ was already handled by `654c9f6`, committed in this tree by another
 session while the reverted attempt was duplicating it -- discovered only
 when a second `resizeEvent` declaration would not compile.
 
-### 10.9 A list's rows are controls too
+### 10.9 A control's height belongs to the finger, not to the shape
 
-Seen 2026-12-11 on a virtual phone: every drop-down's box had the 44 dp
-of sec 10.1's table and the rows of its list had 27, the size a pointer
-needs. The entries are what the finger has to hit, so they get the same
-height, in the drop-downs, in "Pin others..." and in the towns Find asks
-about. The chosen row was black on dark blue as well: the light palette
-named no highlight, so Android's came through beside our ink.
+The holder, 2026-12-17: our windows are much taller than they would
+normally be, with TDE's programs as the model. Here it was the mobile
+layout: it gave every control 44 px, and it is also what somebody picks
+for a narrow window under a mouse. Beside it were Qt's margins of 9 and
+gaps of 6.
+
+Both are qtkit's style now (`qtkit/`, its project.md, *The style*), put on
+in `main.cpp` before the window is made and never in a terminal, where
+four pixels are four cells. Margins and gaps are 4. The mobile layout asks
+for a finger's size, 48, and the style gives it only where there is a
+finger: Android, or a computer whose screen takes touch. The desktop
+layout chosen on a phone keeps the desktop's heights, except for "Show
+controls" and the power note's buttons.
+
+**A list's rows are controls too.** On a virtual phone (2026-12-11) a
+drop-down's box was tall enough and the rows of its list, which are what
+the finger has to hit, had 27 dp. The style sizes both, in every dialog,
+in place of a delegate set on each list by hand. The chosen row was black
+on dark blue as well: the light palette named no highlight, so Android's
+came through beside our ink.
 
 ### 10.10 The graph can have the window to itself
 
@@ -9755,7 +9765,7 @@ pane's horizontal scrolling is off -- deliberately, sec 10.8 -- so there
 was nothing to scroll to them with: four controls simply gone until
 somebody widened the window, with nothing saying so.
 
-`bbq_flow_layout` wraps instead. Qt has no wrapping layout; a
+A flow layout wraps instead (qtkit's since 2026-12-17). Qt has no wrapping layout; a
 `QHBoxLayout` squeezes to minimums and then clips. The pane's height cap
 is lifted in this shape, so wrapping costs plot rather than
 reachability, and only at widths where the alternative was losing
