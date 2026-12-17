@@ -1,3 +1,10 @@
+bbq-predictor (0.81-001) unstable; urgency=low
+
+  * On a phone: a station is pinned by a tap anywhere on its row, and with
+    TalkBack by a double tap; lists in dialogs scroll under a finger.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Thu, 17 Dec 2026 22:07:59 +0100
+
 bbq-predictor (0.81) unstable; urgency=low
 
   * The window is as compact as the desktop's own programs: a narrow one
