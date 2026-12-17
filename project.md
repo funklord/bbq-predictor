@@ -3037,6 +3037,18 @@ grounds, and in xterm as a VT340 for sixel, on live data from vibes.se.
 In sixel's palette the rain chance is grey rather than blue. Not seen:
 iTerm2. In the Linux console's sixteen colours it reads well too.
 
+**qtty could draw the painted graph in cells itself, and is not left to.**
+A `PixelSurface` painting `paint_graph()` would do away with
+`bbq_text_graph`, and has been looked at beside it three times, on the
+weather `tool/screenshot.py` makes up, in tmux. At ff2a180 (2026-12-11) the
+chance of rain and the spread of the temperature were solid blocks over
+the curves. At b72874b (2026-12-17), 120 by 36, where the terminal names no
+ground: the rain and its chance are gone, the ribbon of bands is gone, and
+labels are cut -- `9 C` for 29 C, `bias-co`, `EST`. What a cell can show is a
+choice about the weather, the chance as an outline, the windows as a rule
+under the plot, and those choices are in `bbq_text_graph`. Worth another
+look only if qtty says those three are mended.
+
 ### 4.4.1 What the terminal's own ground decides
 
 The graph's `auto` theme asks the terminal, before the desktop's files:
