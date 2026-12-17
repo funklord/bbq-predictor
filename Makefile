@@ -1014,9 +1014,7 @@ BOOT_INITS ?= sysvinit openrc
 
 check-boot:
 	@command -v $(HULL) >/dev/null 2>&1 || { \
-		echo "check-boot: $(HULL) is not runnable. It needs hull, which" >&2; \
-		echo "check-boot:   is not part of this tree: put it on PATH, or" >&2; \
-		echo "check-boot:   set HULL= to the binary." >&2; \
+		echo "check-boot: $(HULL) is not on PATH; install the hull package" >&2; \
 		exit 1; }
 	@deb=$(DEB_DIR)/bbq-predictor-server_$$(dpkg-parsechangelog -S Version)_$$(dpkg --print-architecture).deb; \
 	if [ ! -f "$$deb" ]; then \
