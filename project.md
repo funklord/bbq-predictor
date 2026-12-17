@@ -4230,12 +4230,12 @@ for it and accessibility is otherwise untouched.
 The mechanism is tested: `a_slider_reports_no_value_to_accessibility`
 asserts that a slider and a scrollbar come back without a value
 interface and that a label is declined, and it was watched to fail.
-**The Android half is not tested**, and cannot be from here: the phone
-that reproduced the fault no longer runs an accessibility service, both
-emulator images on this machine are API 33 -- above the version where
-the bug exists -- and a test that cannot fail is not evidence. What
-would close it is any accessibility service running for two minutes
-while the station list is opened.
+**The Android half is not tested**, and cannot be from here. An AOSP API
+29 emulator does not have the fault (measured 2026-12-11): the constructor
+is there, private, and JNI calls it all the same. The framework Samsung
+ships on the Note 9 lacks it. What would close it is an accessibility
+service running for two minutes on that phone while the station list is
+opened.
 
 This is a workaround for somebody else's defect and should be removed
 when Qt carries the version guard. It is written as a platform
@@ -4312,7 +4312,9 @@ that is invisible; on a phone the scrollbar is a few pixels wide and a
 drag is the only gesture anybody will try, so the controls the cap
 pushed below the fold were not awkward to reach, they were unreachable.
 Measured by swiping the panel on the device and watching nothing move.
-`QScroller::grabGesture` on the viewport fixes it, and the lesson is
+`QScroller::grabGesture` on the viewport fixed it, and qtkit's
+`qtkit_scroll_by_finger()` does since 2026-12-17, which does not hold every
+press back for a quarter of a second to see whether it drags. The lesson is
 that a change which buys room for one thing owes a way back to what it
 displaced.
 
@@ -5191,8 +5193,9 @@ the Find dialog open, Back put the app away, six times out of six, as the
 button and as the edge swipe. Qt Widgets does nothing with the key, and Qt
 sends the app to the background for a Back nobody took.
 
-`src/ui/back_key.cpp`, a filter on the application, installed on Android
-only. What it has to know, each read from the events on the phone:
+qtkit's `qtkit_back_key`, a filter on the application, installed on Android
+only; it was `src/ui/back_key.cpp` until 2026-12-17, and grew from that.
+What it has to know, each read from the events on the phone:
 
 - **A swipe's finger lands on the app first.** That alone closes a
   drop-down, then Android cancels the touch, and Back arrives 130 ms later
@@ -5204,7 +5207,10 @@ only. What it has to know, each read from the events on the phone:
 - **A finger beside a dialog takes the focus to the window behind it**,
   where Qt drops every key because the dialog blocks that window
   (`processKeyEvent`), so the swipe's Back never arrived. The focus is
-  handed back to the dialog.
+  handed back to the dialog. That is often too late for the swipe's own
+  Back, so qtkit's also takes a Back ahead of Qt, where Qt would drop it.
+  Counted on an API 36 phone on a busy machine: with the focus alone 3 of
+  10 swipes beside the Find dialog did nothing, with qtkit's none of 12.
 - **A press is judged by itself, once, at the window.** Closing a
   drop-down moves the focus, and the release may then never come: one was
   taken as still held, the next Back did nothing, and the tap after it
@@ -5255,6 +5261,32 @@ every Android build, compares the list with the one the SDK's own
 platform adds is a failed check rather than a lost picture. It fails as
 well when the SDK's list is missing, which would otherwise read as a pass.
 The checker is beerssh's `tool/check-config-changes.py`, copied whole.
+
+### 11.19 Under a screen reader a second window ended the app
+
+Qt 6.12 on Android aborts as a second window is first drawn while an
+accessibility service has a question under way ("Failed to acquire deadlock
+protector", in `eglSurface()`). Every drop-down, the pin list and the Find
+dialog are such windows, so the people it ended the app for are those who
+have the screen read to them.
+
+Reproduced 2026-12-17 on an API 36 phone under TalkBack, with touches put
+into the touchscreen so that TalkBack has them: the build of that morning
+died at two of three drop-downs. Two things of qtkit's answer it:
+
+- **`qtkit_guard_surfaces()` in `main()`** makes each window's surface at a
+  moment when no question is under way. The dialogs stay windows.
+- **The drop-downs are `qtkit_combo_box`**, which on Android opens a list
+  inside the window. The guard alone kept the app alive, but in Qt's own
+  list a double tap only marks a row, so nothing could be chosen. The towns
+  Find asks about are a list with OK under it for the same reason.
+
+On a desktop they are Qt's own, and nothing changes.
+
+Measured after it on the same phone: 11 drop-downs and dialogs opened under
+TalkBack and the same process after each, and 8 rows of 8 chosen by a double
+tap. Without TalkBack, 16 taps on a drop-down with Back 0 to 200 ms after:
+no freeze.
 
 ## 12. The history is permanent, the forecasts are not
 

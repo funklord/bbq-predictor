@@ -35,12 +35,13 @@
 #include <QStringList>
 #include <QShowEvent>
 #include <QScrollArea>
-#include <QScroller>
 #include <QFrame>
 #include <QVBoxLayout>
 #include <QWindow>
 
+#include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_flow_layout.h"
+#include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_style.h"
 
 #include "graph/forecast_graph.h"
@@ -138,7 +139,7 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 	 * 3.8.1 is the precedent: both of that section's defects were found
 	 * by looking at a picture, not by reasoning about it.
 	 */
-	m_method_box = new QComboBox(this);
+	m_method_box = new qtkit_combo_box(this);
 	QComboBox *method = m_method_box;
 	const bbq_interpolation methods[] = {
 		bbq_interpolation::step,
@@ -183,7 +184,7 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 	 * it means -- how wide a corner is allowed to be -- rather than as
 	 * an abstract strength nobody can reason about.
 	 */
-	m_smoothing_box = new QComboBox(this);
+	m_smoothing_box = new qtkit_combo_box(this);
 	QComboBox *smoothing = m_smoothing_box;
 	smoothing->addItem(tr("Default (%1)").arg(
 	                           bbq_smoothing_name(bbq_default_smoothing_s)),
@@ -234,7 +235,7 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 	 * not require finding it on a map first, and discovery only ever
 	 * finds what is near a coordinate it has been given.
 	 */
-	m_station_box = new QComboBox(this);
+	m_station_box = new qtkit_combo_box(this);
 	m_station_box->setEditable(true);
 	m_station_box->setInsertPolicy(QComboBox::NoInsert);
 	m_station_box->lineEdit()->setPlaceholderText(
@@ -340,7 +341,7 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 	 * somebody disagrees with it, which is exactly the case a compiled
 	 * default cannot see.
 	 */
-	m_layout_box = new QComboBox(this);
+	m_layout_box = new qtkit_combo_box(this);
 	m_layout_box->addItem(tr("Auto"), QStringLiteral("auto"));
 	m_layout_box->addItem(tr("Desktop"), QStringLiteral("desktop"));
 	m_layout_box->addItem(tr("Mobile"), QStringLiteral("mobile"));
@@ -420,7 +421,7 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 	m_graph->set_scale_steadiness(chosen_steadiness.value_or(bbq_default_scale_steadiness));
 
 	if (bbq_slider_aborts_here()) {
-		QComboBox *steadiness_box = new QComboBox(this);
+		QComboBox *steadiness_box = new qtkit_combo_box(this);
 		steadiness_box->addItem(tr("Default (Steady)"), QVariant());
 		steadiness_box->addItem(tr("Off"), 0);
 		steadiness_box->addItem(tr("Slight"), 25);
@@ -507,7 +508,7 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 	 * choice: a compiled-in default, overridable, with "auto" meaning
 	 * the device's own answer (sec 10.4).
 	 */
-	m_theme_box = new QComboBox(this);
+	m_theme_box = new qtkit_combo_box(this);
 	m_theme_box->addItem(tr("Auto"), QStringLiteral("auto"));
 	m_theme_box->addItem(tr("Light"), QStringLiteral("light"));
 	m_theme_box->addItem(tr("Dark"), QStringLiteral("dark"));
@@ -655,8 +656,7 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 	 * controls below a fold in the first place. The fix that gives the
 	 * chart its room has to hand back a way to reach what it displaced.
 	 */
-	QScroller::grabGesture(m_control_scroll->viewport(),
-	                       QScroller::LeftMouseButtonGesture);
+	qtkit_scroll_by_finger(m_control_scroll);
 
 	layout->addWidget(m_control_scroll, 0);
 
@@ -837,6 +837,9 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 		which.setWindowTitle(tr("Find stations"));
 		which.setLabelText(tr("Which one?"));
 		which.setComboBoxItems(names);
+		/* A list, where a screen reader's double tap marks a row and OK
+		 * takes it: in a drop-down's it marks one and nothing more. */
+		which.setOption(QInputDialog::UseListViewForComboBoxItems);
 		if (which.exec() != QDialog::Accepted) {
 			return;
 		}
@@ -1196,8 +1199,9 @@ void bbq_main_window::set_layout(bbq_layout layout) {
 	 */
 	m_root_layout->removeWidget(m_freshness_label);
 	m_root_layout->insertWidget(m_root_layout->indexOf(m_graph) + 1, m_freshness_label, 0);
-	m_freshness_label->setContentsMargins(m_metrics.control_margin, 0,
-	                                      m_metrics.control_margin, 0);
+	for (QLabel *line : {m_freshness_label, m_verdict}) {
+		line->setContentsMargins(m_metrics.control_margin, 0, m_metrics.control_margin, 0);
+	}
 
 	m_controls->setMinimumHeight(0);
 	m_controls->layout()->activate();
@@ -2383,7 +2387,7 @@ QDialog *bbq_main_window::make_grill_dialog() {
 	std::vector<QComboBox *> boxes;
 
 	for (const grill_question &question : grill_questions()) {
-		QComboBox *box = new QComboBox(dialog);
+		QComboBox *box = new qtkit_combo_box(dialog);
 		const QString label = tr(question.label);
 		box->addItem(tr("Default (%1)").arg(said_as(
 		                     question, bbq_grill_choice_value(built_in, question.choice))),

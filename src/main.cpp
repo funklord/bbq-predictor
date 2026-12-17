@@ -18,9 +18,10 @@
 #endif
 
 #include "cli/options.h"
+#include "qtkit/qtkit_back_key.h"
 #include "qtkit/qtkit_style.h"
+#include "qtkit/qtkit_surface_guard.h"
 #include "ui/accessibility.h"
-#include "ui/back_key.h"
 #ifdef BBQ_PORTAL
 #include "ui/desktop_portal.h"
 #endif
@@ -1142,6 +1143,10 @@ int main(int argc, char *argv[]) {
 	 */
 	bbq_install_accessibility_workaround();
 
+	/* Before the first window: with a screen reader on, Qt on Android
+	 * aborts as a second one opens, and every drop-down is one (sec 11.19). */
+	qtkit_guard_surfaces(*qApp);
+
 	/*
 	 * A tray applet must not exit when its window is closed -- closing
 	 * the window is how it gets put away, not how it is quit.
@@ -1182,15 +1187,8 @@ int main(int argc, char *argv[]) {
 	}
 #endif
 #ifdef Q_OS_ANDROID
-	bbq_back_key *const back = new bbq_back_key(&window);
-	qApp->installEventFilter(back);
-	QObject::connect(back, &bbq_back_key::leave_requested, &window, [] {
-		QNativeInterface::QAndroidApplication::runOnAndroidMainThread([] {
-			QJniObject(QNativeInterface::QAndroidApplication::context())
-			        .callMethod<jboolean>("moveTaskToBack", "(Z)Z", true);
-		});
-	});
-	bbq_back_key::take_from_android();
+	qtkit_back_key *const back = new qtkit_back_key(*qApp);
+	back->take_from_android("se/vibes/bbq_predictor/BackKey");
 #endif
 	bbq_tray_icon tray;
 

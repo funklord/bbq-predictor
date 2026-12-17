@@ -23,7 +23,6 @@
 #include <QTemporaryDir>
 #include <QSignalSpy>
 #include <QTest>
-#include <QTouchEvent>
 #include <QWheelEvent>
 #include <QWindow>
 
@@ -31,7 +30,6 @@
 
 #include "model/settings.h"
 #include "graph/forecast_graph.h"
-#include "ui/back_key.h"
 #include "ui/theme.h"
 #include "ui/widget_picture.h"
 #include "model/composite.h"
@@ -81,7 +79,6 @@ class test_window : public QObject {
 
 private slots:
 	void the_window_follows_the_device_into_the_dark();
-	void back_closes_what_is_open_before_it_leaves();
 	void a_mouse_gets_controls_of_a_desktops_height();
 	void a_list_on_a_phone_has_rows_a_finger_can_hit();
 	void a_place_already_chosen_is_not_asked_for();
@@ -89,7 +86,6 @@ private slots:
 	void the_graph_can_have_the_window_to_itself();
 	void a_cook_says_what_makes_a_good_afternoon();
 	void a_phone_that_keeps_the_network_from_the_app_is_named();
-	void a_dialog_keeps_the_keys_when_its_window_is_touched();
 	void initTestCase();
 	void a_fix_is_answered_exactly_once();
 	void the_tray_does_not_call_a_future_stamp_fresh();
@@ -1566,11 +1562,6 @@ void test_window::the_window_follows_the_device_into_the_dark() {
 	bbq_theme_set_terminal_scheme(Qt::ColorScheme::Unknown);
 }
 
-/*
- * Android's Back, as Qt sends it: to the window with the focus, and for one
- * press of the button twice over. What it returns is what decides whether
- * Qt puts the app in the background.
- */
 void test_window::a_mouse_gets_controls_of_a_desktops_height() {
 	/*
 	 * In BOTH shapes (sec 10.9): the phone's is what somebody picks for a
@@ -1925,116 +1916,6 @@ void test_window::power_saving_is_mentioned_until_declined() {
 	QVERIFY(!window.m_power_note->isVisible());
 	window.show_power_note(true);
 	QVERIFY2(!window.m_power_note->isVisible(), "it came back after being declined");
-}
-
-void test_window::back_closes_what_is_open_before_it_leaves() {
-	bbq_main_window window;
-	bbq_back_key back;
-	QSignalSpy left(&back, &bbq_back_key::leave_requested);
-	qApp->installEventFilter(&back);
-	window.show();
-	QVERIFY(QTest::qWaitForWindowExposed(&window));
-
-	const auto send = [&window](QEvent::Type type) {
-		QKeyEvent key(type, Qt::Key_Back, Qt::NoModifier);
-		QApplication::sendEvent(window.windowHandle(), &key);
-		return key.isAccepted();
-	};
-	/* Its release may never come: closing a drop-down moves the focus. One
-	 * was then taken as held, and the next Back did nothing. */
-	const auto pressed = [&send]() { return send(QEvent::KeyPress); };
-
-	/* A drop-down over a dialog: one Back closes one of them. */
-	QDialog dialog(&window);
-	QComboBox box(&dialog);
-	box.addItems({QStringLiteral("one"), QStringLiteral("two")});
-	dialog.open();
-	box.showPopup();
-	QVERIFY(QApplication::activePopupWidget() != nullptr);
-
-	QVERIFY2(pressed(), "Back with a drop-down open would leave the app");
-	QVERIFY(QApplication::activePopupWidget() == nullptr);
-	QVERIFY2(dialog.isVisible(), "one Back closed two things");
-
-	QVERIFY2(pressed(), "Back with a dialog open would leave the app");
-	QVERIFY(!dialog.isVisible());
-	QCOMPARE(dialog.result(), int(QDialog::Rejected));
-
-	/* A finger taken away after a drop-down was closed by the key is no
-	 * Back that has been spent. */
-	const auto touch = [](QWindow *to, QEvent::Type type) {
-		QTouchEvent event(type, QPointingDevice::primaryPointingDevice());
-		QApplication::sendEvent(to, &event);
-	};
-	touch(window.windowHandle(), QEvent::TouchCancel);
-	QVERIFY2(!send(QEvent::KeyPress), "a Back was taken for one already spent");
-	send(QEvent::KeyRelease);
-	QCOMPARE(left.size(), 1);
-	left.clear();
-
-	/*
-	 * The swipe. Its finger closes the drop-down and is taken away, and
-	 * the Back that comes then is the same one.
-	 */
-	QComboBox swiped(&window);
-	swiped.addItems({QStringLiteral("one"), QStringLiteral("two")});
-	swiped.show();
-	swiped.showPopup();
-	QWidget *list = QApplication::activePopupWidget();
-	QVERIFY(list != nullptr);
-	touch(list->windowHandle(), QEvent::TouchBegin);
-	swiped.hidePopup();
-	touch(window.windowHandle(), QEvent::TouchCancel);
-	QVERIFY2(send(QEvent::KeyPress), "the swipe that closed a drop-down would leave too");
-	send(QEvent::KeyRelease);
-
-	/* A tap that closed one is no Back, and the next Back is its own. */
-	swiped.showPopup();
-	list = QApplication::activePopupWidget();
-	QVERIFY(list != nullptr);
-	touch(list->windowHandle(), QEvent::TouchBegin);
-	swiped.hidePopup();
-	touch(window.windowHandle(), QEvent::TouchEnd);
-	QCOMPARE(left.size(), 0);
-	QTest::qWait(500);
-
-	/* Nothing open: the app's own Back. */
-	QVERIFY(!send(QEvent::KeyPress));
-	QVERIFY(!send(QEvent::KeyRelease));
-	QCOMPARE(left.size(), 1);
-	QVERIFY(window.isVisible());
-
-	/* A swipe that Android says was lifted, and one whose finger it says
-	 * nothing more about, have each closed the drop-down already. */
-	for (const bool lifted : {true, false}) {
-		swiped.showPopup();
-		list = QApplication::activePopupWidget();
-		QVERIFY(list != nullptr);
-		touch(list->windowHandle(), QEvent::TouchBegin);
-		swiped.hidePopup();
-		if (lifted) {
-			touch(window.windowHandle(), QEvent::TouchEnd);
-		}
-		QVERIFY2(pressed(), lifted ? "a lifted swipe would leave too"
-		                              : "a silent swipe would leave too");
-	}
-	QCOMPARE(left.size(), 1);
-}
-
-/* A finger beside a dialog moves Android's focus to the window behind it,
- * where Qt drops every key, Back and the typed ones. */
-void test_window::a_dialog_keeps_the_keys_when_its_window_is_touched() {
-	bbq_main_window window;
-	bbq_back_key back;
-	window.show();
-	QVERIFY(QTest::qWaitForWindowExposed(&window));
-	QDialog dialog(&window);
-	dialog.open();
-	QTRY_COMPARE(QGuiApplication::focusWindow(), dialog.windowHandle());
-
-	window.windowHandle()->requestActivate();
-	QTRY_COMPARE(QGuiApplication::focusWindow(), window.windowHandle());
-	QTRY_COMPARE(QGuiApplication::focusWindow(), dialog.windowHandle());
 }
 
 int main(int argc, char *argv[]) {

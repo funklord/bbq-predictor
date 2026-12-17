@@ -19,7 +19,6 @@ SOURCES += test_window.cpp \
 	$$PWD/../src/ui/main_window.cpp \
 	$$PWD/../src/ui/theme.cpp \
 	$$PWD/../src/ui/tray_icon.cpp \
-	$$PWD/../src/ui/back_key.cpp \
 	$$PWD/../src/ui/widget_picture.cpp \
 	$$PWD/../src/wu/client.cpp \
 	$$PWD/../src/wu/feed.cpp \
@@ -43,7 +42,6 @@ HEADERS += \
 	$$PWD/../src/ui/main_window.h \
 	$$PWD/../src/ui/theme.h \
 	$$PWD/../src/ui/tray_icon.h \
-	$$PWD/../src/ui/back_key.h \
 	$$PWD/../src/ui/widget_picture.h \
 	$$PWD/../src/wu/client.h \
 	$$PWD/../src/wu/feed.h \
