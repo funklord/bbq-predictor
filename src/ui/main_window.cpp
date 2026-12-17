@@ -39,6 +39,8 @@
 #include <QVBoxLayout>
 #include <QWindow>
 
+#include <memory>
+
 #include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_flow_layout.h"
 #include "qtkit/qtkit_sheet.h"
@@ -2268,6 +2270,37 @@ QDialog *bbq_main_window::make_pin_dialog() {
 		item->setData(Qt::UserRole + 1, one.pinned);
 		item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
 		item->setCheckState(one.pinned ? Qt::Checked : Qt::Unchecked);
+	}
+
+	/*
+	 * A screen reader's double tap selects a row and does not reach its
+	 * tick (sec 11.19). Cleared after, or the second tap on a row, which
+	 * takes the tick away again, would find it selected already.
+	 */
+	const auto turned = std::make_shared<bool>(false);
+	const auto turn = [turned](QListWidgetItem *item) {
+		item->setCheckState(item->checkState() == Qt::Checked ? Qt::Unchecked : Qt::Checked);
+		*turned = false;
+	};
+	qtkit_choose_by_screen_reader(list, [list, turn](const QModelIndex &at) {
+		turn(list->item(at.row()));
+		list->clearSelection();
+	});
+
+	/*
+	 * The tick alone is a few millimetres, so under a finger the whole row
+	 * is one. Unless the tick was what it hit, which the list has turned by
+	 * the time it says clicked. Not by the state at the press: the second
+	 * of two quick taps is a double click and says no press.
+	 */
+	if (qtkit_finger()) {
+		connect(list, &QListWidget::itemChanged, list, [turned]() { *turned = true; });
+		connect(list, &QListWidget::itemClicked, list, [turned, turn](QListWidgetItem *item) {
+			if (!*turned) {
+				turn(item);
+			}
+			*turned = false;
+		});
 	}
 
 	QDialogButtonBox *buttons = new QDialogButtonBox(

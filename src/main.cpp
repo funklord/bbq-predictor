@@ -19,6 +19,7 @@
 
 #include "cli/options.h"
 #include "qtkit/qtkit_back_key.h"
+#include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_surface_guard.h"
 #include "ui/accessibility.h"
@@ -602,7 +603,10 @@ int main(int argc, char *argv[]) {
 	 * terminal, where four pixels are four cells (sec 10.9).
 	 */
 	if (draws && !in_terminal) {
-		qtkit_style::install(*static_cast<QApplication *>(app.get()));
+		QApplication &shown = *static_cast<QApplication *>(app.get());
+		qtkit_style::install(shown);
+		/* The lists in the dialogs; the controls ask by name (sec 10.8). */
+		qtkit_scroll_lists_by_finger(shown);
 	}
 
 	/*

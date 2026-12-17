@@ -5283,6 +5283,14 @@ died at two of three drop-downs. Two things of qtkit's answer it:
 
 On a desktop they are Qt's own, and nothing changes.
 
+**The pin list is a list too, and could not be ticked.** A double tap
+selected a station and left its tick alone, so nobody using TalkBack could
+pin one (seen on the same phone, the same day). It turns the tick now, and
+the next turns it back. Looking showed two more: a finger had to hit the
+tick itself, a few millimetres, and has the whole row now; and no list in a
+dialog scrolled under a finger, which `qtkit_scroll_lists_by_finger()` in
+`main()` gives to every one.
+
 Measured after it on the same phone: 11 drop-downs and dialogs opened under
 TalkBack and the same process after each, and 8 rows of 8 chosen by a double
 tap. Without TalkBack, 16 taps on a drop-down with Back 0 to 200 ms after:

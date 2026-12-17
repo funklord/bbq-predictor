@@ -514,6 +514,30 @@ void test_window::a_station_not_watched_can_be_pinned() {
 	}
 	QCOMPARE(pinned_ids(), QStringList{other.id});
 	QVERIFY(!window.m_pin_box->isChecked());
+
+	/* A finger has the whole row for a tick, and a screen reader, which
+	 * only selects, turns it too, each tap once (sec 11.19). */
+	const auto no_devices = qScopeGuard([]() { qtkit_set_finger(-1); });
+	qtkit_set_finger(1);
+	std::unique_ptr<QDialog> dialog(window.make_pin_dialog());
+	dialog->resize(360, 400);
+	dialog->show();
+	QListWidget *list = dialog->findChild<QListWidget *>();
+	QListWidgetItem *row = list->item(0);
+	const Qt::CheckState first = row->checkState();
+	const QRect where = list->visualItemRect(row);
+	QTest::mouseClick(list->viewport(), Qt::LeftButton, {}, where.center());
+	QVERIFY2(row->checkState() != first, "a tap on the row did not turn its tick");
+	QTest::mouseClick(list->viewport(), Qt::LeftButton, {},
+	                  QPoint(where.left() + 8, where.center().y()));
+	QVERIFY2(row->checkState() == first, "a tap on the tick turned it twice, or not");
+
+	list->clearSelection();
+	for (const bool turned : {true, false}) {
+		list->selectionModel()->select(list->model()->index(0, 0), QItemSelectionModel::Select);
+		QCoreApplication::processEvents();
+		QCOMPARE(row->checkState() != first, turned);
+	}
 }
 
 void test_window::a_warm_band_and_a_cold_one_read_differently() {
