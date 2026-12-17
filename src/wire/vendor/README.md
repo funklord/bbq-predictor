@@ -2,15 +2,12 @@
 
 Not written here. Exempt from the style gate by the `vendor` component.
 
-- `situ.h`, `situ.hpp`, `situ.c` -- situ's runtime, copied from situ
-  1.01, commit `c7271a54` (`runtime/c/` and `runtime/cpp/`), from the
-  commit rather than a working tree.
-- `bbq.hpp` -- generated from `../bbq.situ` by situ's compiler at the
-  same commit, given a situ checkout. Its first line names the `situc`
-  release, and so changes with each one:
+- `situ.h`, `situ.hpp`, `situ.c` -- situ's runtime, copied from the
+  installed `situc` package, 1.05 (`/usr/share/situc/runtime/`).
+- `bbq.hpp` -- generated from `../bbq.situ` by the same package's `situc`.
+  Its first line names the release, and so changes with each one:
 
-      git -C <situ checkout> archive c7271a54 | tar -x -C <scratch>
-      python3 <scratch>/bin/situc build --target cpp --out src/wire/vendor src/wire/bbq.situ
+      situc build --target cpp --out src/wire/vendor src/wire/bbq.situ
 
 **Safe for downloaded files through the path the app uses.** At
 `217ba65` validate(), check() and the accessors refuse hostile lengths,
@@ -38,6 +35,13 @@ two-entry `index_body` complete one entry short, as 601fa96 also did
 (20261029T0315Z). None of those was taken. 714ac3c passes, so the case
 is on by default now. Take a new commit only after re-running
 `make fuzz-wire`, and regenerate all four files together, never one.
+
+Measured for situ 1.05 (2026-12-17): `situ.c` and `situ.hpp`
+byte-identical to 1.01's; `situ.h` gained helpers. `bbq.hpp` adds lengths
+saturating, so a sum of hostile ones cannot wrap; asks a length of a short
+view through a padded copy; and refuses a nested struct shorter than its
+fixed part. 25 test binaries passing; `make fuzz-wire`
+2,206,202 runs in 301 s, clean.
 
 Measured for situ 1.01, `c7271a54` (2026-12-11): `situ.c` byte-identical
 to `714ac3c`'s; `situ.h` gained `SITU_RUNTIME_ABI`, which `bbq.hpp`
