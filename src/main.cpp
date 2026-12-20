@@ -1005,12 +1005,12 @@ int main(int argc, char *argv[]) {
 			 * THE RESOLUTION, BECAUSE IT BOUNDS EVERY NUMBER BELOW
 			 * (sec 16.94).
 			 *
-			 * Weather Underground rounds its metric conversion, so
-			 * the observations arrive on whole degrees and a forecast
-			 * cannot be scored finer than the grid it is scored
-			 * against. Printed as a count of what actually arrived
-			 * rather than as a statement about the provider, so a
-			 * station that reports tenths says so by itself.
+			 * A forecast cannot be scored finer than the grid it is
+			 * scored against. Observations were stored in whole degrees
+			 * until 2026-12-20, when the request began to ask for
+			 * tenths (sec 2.6.5.2). Printed as a count of what actually
+			 * arrived rather than as a statement about the provider, so
+			 * an archive that holds both says so by itself.
 			 */
 			const int whole = store.whole_degree_observations(wanted);
 			report << "temperature resolution: whole degrees in " << whole

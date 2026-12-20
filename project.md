@@ -755,6 +755,48 @@ documents, and only the timestamps say which one is a week old. A
 provider that answers identically to both is one this does not need to
 cost bandwidth on.
 
+#### 2.6.5.2 Today was frozen at midnight, and the degrees were ours {#observed-today}
+
+Status:  settled 2026-12-20
+Decides: observed-today
+
+**Every answer of `/v2/pws/history/all` may be kept a day**
+(`Cache-Control: max-age=86400`), and a date asked for shortly after
+midnight holds a row or two. So the first request of the day, by anybody
+with the same key and the same parameters in the same order, was the answer
+to all of them until the next midnight. The publisher on dl180g6-01 asks
+every five minutes, and so do the applets, with one spelling. Found
+2026-12-20 in its log: eleven stations, in Stockholm, Lund and California,
+each "behind" by exactly the time since its own midnight. Asked at once:
+
+    our spelling, identity        1 row, 00:04 local; expires 00:10
+    our spelling, gzip          224 rows, to three minutes ago
+    another order, identity     224 rows, to three minutes ago
+
+That is also what sec 2.6.5.1 measured as "the compressed variant is
+stale", sec 12.13 as "today is not in the archive yet", and sec 16.79 as
+the endpoint being hours behind. Each saw one entry of a cache and named
+something else that differed. **Where two requests disagree, read the
+caching headers of both before anything else.**
+
+**Today is asked of `/v2/pws/observations/all/1day`**, the station's own day
+so far, the same rows field for field, kept 15 minutes. A day that has ended
+still goes to `history/all`, where a day's keeping does no harm. Our other
+endpoints were looked at the same evening: none may be kept over 8 minutes
+but discovery's.
+
+**And the whole degrees were our request's.** `numericPrecision=decimal`
+gives tenths for temperature and wind from every endpoint under `/v2/pws/`:
+3.7 where the same row said 4. Nothing here had ever asked for it, so the
+staircase of sec 3.11.2.2, the rounding floor of sec 16.94 and the
+half-hour smoothing that hides both were answers to a missing parameter. The
+forecasts' endpoints refuse it with a 400 and stay in whole degrees. The
+archive's columns and the wire (0.1 C) carried tenths all along; what was
+stored before this stays as it came.
+
+IJOHAN69 over the same two days, an empty store, a minute apart: 234 samples
+and a hole of four and a half hours before, 513 and none after.
+
 ### 2.6.6 What follows from pinning
 
 - **Discovery is a separate, explicit act.** Finding candidate stations
@@ -1898,7 +1940,8 @@ name did not fit it.
 
 Worth knowing before reaching for a smoother method. **Weather
 Underground reports whole degrees**, so a slow overnight fall arrives
-as a staircase of one-degree drops, and no interpolator removes it --
+as a staircase of one-degree drops (its stations in tenths since
+2026-12-20, sec 2.6.5.2; its forecasts still so), and no interpolator removes it --
 every method here passes THROUGH the samples, so quantisation in equals
 quantisation out. Smoothness only changes how the corners are rounded.
 
@@ -5718,6 +5761,9 @@ nothing has been scored yet, which is a different thing and the normal
 state of a fresh install.
 
 ### 12.13 The archive has no today in it
+
+*The cause was a cache and not the endpoint: sec 2.6.5.2, 2026-12-20. Today
+is asked for elsewhere now; yesterday's fetch stays.*
 
 `record: none yet` on the verdict line, on two phones, for days. The
 store said why:
@@ -14748,6 +14794,8 @@ this program has to say things in.
 
 ## 16.79 The history endpoint fell thirteen hours behind the current one
 
+*It had not: the answer was a cached one (sec 2.6.5.2).*
+
 Measured 2026-09-07 around 21:00Z, on three stations fetched within a
 minute of each other:
 
@@ -15950,6 +15998,12 @@ Bands 3 and 6 are `nowcast` and `hourly`, both Weather Underground.
 Bands 4 and 5 are `extended`, which is Open-Meteo, and `corrected`.
 
 ### 16.94.2 The consequence, which is a question rather than a fix
+
+*Dissolved 2026-12-20: the stations answer in tenths when asked to (sec
+2.6.5.2), so there is no coarse grid to round the forecasts to. A forecast
+in whole degrees is now scored for being that, which is fair. The rule is
+the same, error against what was measured, so no epoch moves; what was
+scored before keeps its floor of 0.25.*
 
 WU's forecasts are already on the same integer grid as WU's
 observations. Open-Meteo's are not, so they carry the observation's

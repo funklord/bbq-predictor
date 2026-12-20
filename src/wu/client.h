@@ -101,9 +101,11 @@ public:
 	void fetch_nowcast(double latitude, double longitude);
 
 	/*
-	 * The observed band, keyed by the pinned station (sec 2.6.5).
-	 * `date` is yyyyMMdd, which is the spelling the endpoint wants.
+	 * The observed band, keyed by the pinned station (sec 2.6.5): the
+	 * station's own day so far, or one that has ended. `date` is
+	 * yyyyMMdd, which is the spelling the endpoint wants.
 	 */
+	void fetch_observed_today(const QString &station_id);
 	void fetch_observed(const QString &station_id, const QString &date);
 
 	/*

@@ -651,12 +651,9 @@ void bbq_wu_feed::attempt(bbq_wu_product product, qint64 now_utc) {
 	++m_outstanding;
 
 	switch (product) {
-	case bbq_wu_product::observed: {
-		const QString stamp = QStringLiteral("yyyyMMdd");
-		const QString today = QDate::currentDate().toString(stamp);
-		m_client->fetch_observed(m_station_id, today);
+	case bbq_wu_product::observed:
+		m_client->fetch_observed_today(m_station_id);
 		break;
-	}
 	case bbq_wu_product::current_station:
 		m_client->fetch_current_station(m_station_id);
 		break;
@@ -1289,9 +1286,8 @@ void bbq_wu_feed::dispatch_pinned() {
 	++m_outstanding;
 
 	/*
-	 * Yesterday, for the reason sec 12.13 gives: today is not in the
-	 * archive this endpoint serves. A pinned station is kept for its
-	 * history, so today's two rows would be the wrong day to ask for.
+	 * Yesterday: a pinned station is kept for its history, and a day that
+	 * has ended is asked for once.
 	 */
 	const QString stamp = QStringLiteral("yyyyMMdd");
 	const QString yesterday = QDate::currentDate().addDays(-1).toString(stamp);

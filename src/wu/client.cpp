@@ -40,9 +40,26 @@ const char *const common_query = "units=m&language=en-US&format=json";
  */
 const char *const discovery_query = "language=en-US&format=json";
 
+/*
+ * For the stations' endpoints alone: tenths. Without it every temperature
+ * and wind comes as a whole number, which was long taken for the stations'
+ * own resolution (sec 2.6.5.2). The forecasts' endpoints answer 400 to it.
+ */
+const char *const station_query =
+        "units=m&language=en-US&format=json&numericPrecision=decimal";
+
 bool is_discovery(bbq_wu_product product) {
 	const bool near = product == bbq_wu_product::nearby;
 	return near || product == bbq_wu_product::place_search;
+}
+
+/* What goes with every request for `path`. */
+QString fixed_query(bbq_wu_product product, const QString &path) {
+	if (is_discovery(product)) {
+		return QString::fromLatin1(discovery_query);
+	}
+	return QString::fromLatin1(path.startsWith(QLatin1String("/v2/pws/")) ? station_query
+	                                                                     : common_query);
 }
 
 } // namespace
@@ -132,6 +149,18 @@ void bbq_wu_client::fetch_nowcast(double latitude, double longitude) {
 	     QStringLiteral("geocode=%1,%2").arg(latitude).arg(longitude), true);
 }
 
+void bbq_wu_client::fetch_observed_today(const QString &station_id) {
+	/*
+	 * Not history/all with today's date, which has the same rows: that
+	 * answer may be kept a day by the caches on the way, so the first one
+	 * asked for after midnight, with a row or two in it, was everybody's
+	 * until the next midnight (sec 2.6.5.2). This one is kept a quarter
+	 * of an hour.
+	 */
+	send(bbq_wu_product::observed, QStringLiteral("/v2/pws/observations/all/1day"),
+	     QStringLiteral("stationId=%1").arg(station_id), true);
+}
+
 void bbq_wu_client::fetch_observed(const QString &station_id,
                                    const QString &date) {
 	/*
@@ -210,10 +239,7 @@ void bbq_wu_client::send(bbq_wu_product product, const QString &path,
 
 	const QUrl url(QStringLiteral("%1%2?apiKey=%3&%4&%5")
 	                       .arg(QString::fromLatin1(api_host), path,
-	                            m_keys->key(), query,
-	                            QString::fromLatin1(is_discovery(product)
-	                                                        ? discovery_query
-	                                                        : common_query)));
+	                            m_keys->key(), query, fixed_query(product, path)));
 
 	QNetworkRequest request(url);
 
@@ -232,6 +258,9 @@ void bbq_wu_client::send(bbq_wu_product product, const QString &path,
 	 * Qt asks for gzip by default, so the archive was quietly given a
 	 * fraction of each day and nothing failed: every band answered,
 	 * every status was 200, and the rows simply were not there.
+	 *
+	 * Any answer may be such a kept one, compressed or not (sec 2.6.5.2);
+	 * what cured today's is fetch_observed_today().
 	 *
 	 * The cost is bandwidth on a 200 kB document. The alternative is an
 	 * archive with holes in it, which is the one thing sec 12 cannot

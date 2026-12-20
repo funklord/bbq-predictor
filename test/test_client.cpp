@@ -182,6 +182,30 @@ void test_client::api_requests_ask_for_identity_encoding() {
 	        sent.at(0).at(0).value<QNetworkReply *>()->request();
 
 	QCOMPARE(asked.rawHeader("Accept-Encoding"), QByteArray("identity"));
+
+	/*
+	 * And in tenths, which the forecasts' endpoints refuse; and the day in
+	 * progress by the endpoint whose answer is not kept for a day (sec
+	 * 2.6.5.2).
+	 */
+	const auto next = [&sent]() {
+		const int had = sent.size();
+		const bool came = sent.wait(15000);
+		return came ? sent.at(had).at(0).value<QNetworkReply *>()->request().url() : QUrl();
+	};
+	const QString tenths = QStringLiteral("numericPrecision=decimal");
+	QVERIFY(asked.url().query().contains(tenths));
+	client.fetch_observed_today(QStringLiteral("ITEST1"));
+	const QUrl today = next();
+	QCOMPARE(today.path(), QStringLiteral("/v2/pws/observations/all/1day"));
+	QVERIFY(today.query().contains(tenths));
+	QVERIFY(!today.query().contains(QLatin1String("date=")));
+	client.fetch_current_station(QStringLiteral("ITEST1"));
+	QVERIFY(next().query().contains(tenths));
+	client.fetch_hourly(59.3, 18.1);
+	const QUrl hourly = next();
+	QVERIFY(hourly.isValid());
+	QVERIFY(!hourly.query().contains(tenths));
 }
 
 /*
