@@ -8876,6 +8876,9 @@ passed all of it under both. Sabotaged by baking with the script's links
 removed (`update-rc.d disable`, `rc-update del`): both boots failed,
 "init did not start the daemon", under each bake below.
 
+The image carries ifupdown for `lo`: hull leaves raising it to the image's
+own init, and the test asks the daemon over it (2026-12-20).
+
 It is outside `check`, since it needs KVM, hull and the network -- not
 docker, and not root, since hull builds the image too.
 

@@ -5,6 +5,9 @@
 # and no root: each step runs in a chroot machine with this user's subuid
 # range mapped, so apt is root there and the owners it makes are kept.
 #
+# ifupdown is there for lo: hull leaves raising it to the image's own init
+# in a machine that names one, and payload.sh asks the daemon over it.
+#
 # The build file and a copy of DEB are written to a directory of their own
 # under TMPDIR, since hull resolves a build's paths against its file. The
 # first step is cached by hull until its week is out; the second runs
@@ -35,7 +38,7 @@ cat >"$dir/build.conf" <<CONF
     (step
       (name "init")
       (network true)
-      (run "apt-get -qq update >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends $pkgs cron iproute2 procps bash >/dev/null 2>&1 && apt-get clean"))
+      (run "apt-get -qq update >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends $pkgs cron ifupdown iproute2 procps bash >/dev/null 2>&1 && apt-get clean && { grep -qs 'iface lo' /etc/network/interfaces || { echo 'auto lo'; echo 'iface lo inet loopback'; } >/etc/network/interfaces; }"))
     (step
       (name "server")
       (network true)
