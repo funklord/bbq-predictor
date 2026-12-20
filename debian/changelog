@@ -1,3 +1,18 @@
+bbq-predictor (0.82) unstable; urgency=medium
+
+  * The measured curve reaches now again. Weather Underground lets its
+    answer for a day be kept for a day, so today's stopped shortly after
+    midnight, for the server's readers as well.
+  * Measured temperature and wind are in tenths; they came as whole degrees
+    because nothing asked for more.
+  * A station that has reported nothing for a day is said over the graph,
+    with one press to watch the nearest that answers.
+  * Away from a station's own time zone its day is asked for when it has
+    ended there, and it is no longer said to have stopped reporting.
+  * On a phone: no empty strip under the clock and over the gesture bar.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Sun, 20 Dec 2026 18:48:09 +0100
+
 bbq-predictor (0.81-001) unstable; urgency=low
 
   * On a phone: a station is pinned by a tap anywhere on its row, and with
