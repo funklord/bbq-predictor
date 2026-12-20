@@ -1979,7 +1979,7 @@ void test_window::a_station_gone_silent_is_said_and_another_offered() {
 
 	window.watch_station(QStringLiteral("ITESTGONE"));
 	store.record_observations(QStringLiteral("ITESTGONE"),
-	                          bandful(bbq_band::observed, now - 53 * day, 6));
+	                          bandful(bbq_band::observed, now - 53 * day, 1));
 	settled();
 	QVERIFY2(!said(), "no network was blamed on the station");
 	arrives(bbq_band::hourly);
