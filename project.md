@@ -4106,8 +4106,8 @@ contrast, which is a different problem with a much cheaper answer.
 Both shapes draw their edge labels through one helper, so the desktop's
 gutter and mobile's overlay cannot drift apart. The vertical margins
 stay: the verdict above and the controls below need separating from the
-plot, and the safe area (sec 11.4) is still added on every side, because
-system furniture is not decoration and cannot be traded for width.
+plot, and Qt keeps the window's contents off the system's bars (sec 11.3),
+because system furniture is not decoration and cannot be traded for width.
 
 **One bug here is worth keeping.** The edge-to-edge rule was written
 inside the `QT_VERSION >= 6.9` guard that the safe-area query needs. The
@@ -4576,6 +4576,14 @@ layout's own margins now, never substituted for them**, so an unknown
 safe area costs nothing and a real one is respected. Whether Android
 ever reports a non-zero one through Qt 6.10 is unsettled and needs a
 device to answer.
+
+**Answered 2026-12-20, and ours is gone.** Qt 6.12 reports the bars, and a
+widget's contents keep clear of them by themselves
+(`WA_ContentsMarginsRespectsSafeArea`), so adding them to the layout as
+well left each bar's height empty twice: on an API 36 phone an empty strip
+under the clock and another over the gesture bar, both taken from the
+graph. Seen in a screenshot while looking for something else; qtkit had
+told us that day that the code might be unneeded.
 
 ### 11.4 The kit moved, and the preflight now checks the thing that bit
 
@@ -9643,7 +9651,7 @@ its first glyph was shaved by a pixel or so. **A downscaled screenshot
 read by eye had produced a fourteen-pixel shift that did not exist.**
 
 **The real fault is two questions that looked like one.**
-`apply_safe_area` zeroes the horizontal margins on mobile, and sec 10.5
+`apply_margins` zeroes the horizontal margins on mobile, and sec 10.5
 argues that correctly: a margin either side of the plot is lost plot
 rather than breathing room. The CONTROLS sit in the same root layout and
 inherited it, and a label is not plot -- there is nothing to gain by

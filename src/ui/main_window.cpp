@@ -33,11 +33,9 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QStringList>
-#include <QShowEvent>
 #include <QScrollArea>
 #include <QFrame>
 #include <QVBoxLayout>
-#include <QWindow>
 
 #include <memory>
 
@@ -1050,7 +1048,7 @@ void bbq_main_window::set_layout(bbq_layout layout) {
 	m_metrics = metrics;
 	m_layout = layout;
 	m_wide_controls = wants_wide_controls();
-	apply_safe_area();
+	apply_margins();
 
 	/*
 	 * The controls change SHAPE, not just size. On a phone the row
@@ -1459,7 +1457,7 @@ void bbq_main_window::apply_theme(bbq_theme theme) {
 	}
 }
 
-void bbq_main_window::apply_safe_area() {
+void bbq_main_window::apply_margins() {
 	if (m_root_layout == nullptr) {
 		return;
 	}
@@ -1472,56 +1470,18 @@ void bbq_main_window::apply_safe_area() {
 	 * between reading an evening and squinting at it. The vertical
 	 * margins stay, because the verdict above and the controls below
 	 * need separating from the plot.
-	 *
-	 * This is deliberately OUTSIDE the version guard below. It was
-	 * inside it once, which meant the shape depended on the Qt version
-	 * rather than on the layout: the desktop build is 6.8, the guard
-	 * compiled the whole block away, and the mobile shape silently kept
-	 * its margins on the one platform where they could be looked at.
 	 */
 	const bool edge_to_edge = m_metrics.stack_controls;
 	const int base_left = edge_to_edge ? 0 : m_base_margins.left();
 	const int base_right = edge_to_edge ? 0 : m_base_margins.right();
 
-	QMargins safe;
-
 	/*
-	 * Qt gained safe areas in 6.9. Where it has them they are ADDED to
-	 * the margins above, never substituted for them -- assigning them
-	 * wiped the ordinary padding on a device that reports zeroes, and
-	 * pressed every widget flat against all four edges.
+	 * Not the system's bars: Qt keeps a window's contents clear of them
+	 * itself, so adding QWindow::safeAreaMargins() here took their height
+	 * from the graph a second time (sec 11.3).
 	 */
-#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
-	const QWindow *handle = windowHandle();
-	if (handle != nullptr) {
-		safe = handle->safeAreaMargins();
-	}
-#endif
-
-	m_root_layout->setContentsMargins(base_left + safe.left(),
-	                                  m_base_margins.top() + safe.top(),
-	                                  base_right + safe.right(),
-	                                  m_base_margins.bottom() + safe.bottom());
-}
-
-void bbq_main_window::showEvent(QShowEvent *event) {
-	QWidget::showEvent(event);
-
-	/*
-	 * The window handle does not exist until the window is shown, and
-	 * the margins change when the device rotates or is unfolded -- this
-	 * phone is a fold, so that is a routine event rather than an edge
-	 * case.
-	 */
-#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
-	QWindow *handle = windowHandle();
-	if (handle != nullptr) {
-		connect(handle, &QWindow::safeAreaMarginsChanged, this,
-		        &bbq_main_window::apply_safe_area, Qt::UniqueConnection);
-	}
-#endif
-
-	apply_safe_area();
+	m_root_layout->setContentsMargins(base_left, m_base_margins.top(),
+	                                  base_right, m_base_margins.bottom());
 }
 
 void bbq_main_window::set_show_wind(bool show) {

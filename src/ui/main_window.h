@@ -105,8 +105,6 @@ public:
 	void follow_scheme();
 
 protected:
-	void showEvent(class QShowEvent *event) override;
-
 	/*
 	 * A phone being turned, and a foldable being opened, arrive here as
 	 * the same event: a window that changed shape. Neither destroys the
@@ -192,10 +190,7 @@ private:
 	class QScrollArea *m_control_scroll = nullptr;
 
 	/*
-	 * The root layout, kept so the safe area can be applied to it. On a
-	 * phone the system draws a status bar and a navigation bar over the
-	 * window, and a layout that ignores them puts real content
-	 * underneath both.
+	 * The root layout, kept so that its margins can follow the shape.
 	 */
 	class QVBoxLayout *m_root_layout = nullptr;
 	QMargins m_base_margins;
@@ -218,7 +213,7 @@ private:
 	/* Which shape a window this wide should be wearing. */
 	bool wants_wide_controls() const;
 
-	void apply_safe_area();
+	void apply_margins();
 
 	/*
 	 * The controls in order, so the shape can be rebuilt rather than
