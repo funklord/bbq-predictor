@@ -314,6 +314,12 @@ void bbq_wu_client::send(bbq_wu_product product, const QString &path,
 		 * reactions from whoever sees the message -- one is a bug to
 		 * chase and the other is a station to re-pick (sec 2.6.6).
 		 */
+		if (body.isEmpty() && product == bbq_wu_product::observed_pinned) {
+			/* A day nothing was reported on, which is the answer to whoever
+			 * is filling a history and not a failure to ask again for. */
+			emit ready(product, QJsonDocument());
+			return;
+		}
 		if (body.isEmpty()) {
 			emit failed(product,
 			            bbq_wu_no_data_message(

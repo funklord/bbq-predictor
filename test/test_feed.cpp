@@ -49,6 +49,7 @@ private slots:
 	void a_day_the_store_already_holds_whole_is_not_asked_for();
 	void a_day_with_a_hole_in_it_is_still_asked_for();
 	void a_day_ends_at_the_stations_own_midnight();
+	void a_day_missing_from_the_history_is_asked_for_once();
 	void the_pinned_queue_is_built_from_that_decision();
 	void initTestCase();
 	void a_fix_that_has_not_moved_does_not_rediscover();
@@ -1064,6 +1065,45 @@ void test_feed::a_day_with_a_hole_in_it_is_still_asked_for() {
 	bbq_wu_feed unopened;
 	unopened.set_station(QStringLiteral("ITEST1"));
 	QCOMPARE(unopened.backfill_day_wanted(QStringLiteral("ITEST1")), yesterday);
+}
+
+/*
+ * A day nobody was running on stayed missing for good, and the provider has
+ * them all (sec 12.13.4).
+ */
+void test_feed::a_day_missing_from_the_history_is_asked_for_once() {
+	QTemporaryDir scratch;
+	bbq_wu_feed feed;
+	const QString station = QStringLiteral("ITEST1");
+	feed.set_station(station);
+	QVERIFY(feed.open_history(scratch.filePath(QStringLiteral("h.sqlite"))));
+	const QDate today = QDate::currentDate();
+	const auto ago = [today](int days) { return today.addDays(-days); };
+
+	/* Nothing held, so nothing is missing: not a year for a new station. */
+	QVERIFY(!feed.missing_day(station).isValid());
+
+	/* Yesterday and today have their own requests. */
+	fill_day(feed.history(), station, ago(6), 288);
+	fill_day(feed.history(), station, ago(4), 78);
+	fill_day(feed.history(), station, ago(3), 288);
+	QCOMPARE(feed.missing_day(station), ago(2));
+
+	/* Filled, it is whole; answered with nothing, it is not asked again. */
+	fill_day(feed.history(), station, ago(2), 288);
+	QCOMPARE(feed.missing_day(station), ago(4));
+	feed.note_day_filled(station, ago(4));
+	QCOMPARE(feed.missing_day(station), ago(5));
+	feed.note_day_filled(station, ago(5));
+	QVERIFY(!feed.missing_day(station).isValid());
+
+	/* Whole again for another, whose days are its own. */
+	fill_day(feed.history(), QStringLiteral("ITEST2"), ago(5), 288);
+	QCOMPARE(feed.missing_day(QStringLiteral("ITEST2")), ago(2));
+
+	/* And nothing goes out where nothing is missing. */
+	feed.attempt_fill(QDateTime::currentSecsSinceEpoch());
+	QVERIFY(!feed.is_busy());
 }
 
 void test_feed::the_pinned_queue_is_built_from_that_decision() {

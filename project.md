@@ -5962,6 +5962,30 @@ itself.** It filled the archive when the key fetch was refused, and it
 is what makes this finding legible: one station going quiet is
 ambiguous, two disagreeing is not.
 
+#### 12.13.4 A missing day is asked for {#missing-days}
+
+Status:  settled 2026-12-20
+Decides: missing-days
+
+Only yesterday was ever asked for, so a day nothing ran on was lost for good:
+of the 62 days between the first and last observation of ISTOCK877 on this
+machine, 52 were absent and 2 cut short. The cache of sec 2.6.5.2 added to
+them. Weather Underground has the days: 288 rows for each asked of on
+2026-12-20, back to a year before, and in tenths.
+
+So once in ten minutes the newest day that is missing, or ends three hours
+early, is asked for and archived: the watched station's, then the pinned
+ones'. The publisher does the same for each station it fetches, which is how
+an applet that reads a server has its history mended, as the months it
+fetches change. It goes back to the first observation held and no
+further, at most a year: what is watched gets no gaps, and a station new to
+the program does not cost 366 requests.
+
+**A day that was answered is kept in the archive as asked for**
+(`filled/<station>`), whatever came, since a station that was down has
+nothing to send. A request that failed is not an answer and is made again.
+None of it reaches the status line.
+
 ### 12.14 A sensor that never moves is not a measurement
 
 With observations finally arriving (sec 12.13), the first real

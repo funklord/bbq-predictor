@@ -412,6 +412,15 @@ private:
 	QDate backfill_day_wanted(const QString &station) const;
 
 	/*
+	 * The newest day missing from what is held of `station`, or cut short,
+	 * since its first observation and before yesterday; invalid when none
+	 * is (sec 12.13.4). A day asked for once and answered is not named
+	 * again: where the station was down, nothing will come.
+	 */
+	QDate missing_day(const QString &station, qint64 now_utc = 0) const;
+	void note_day_filled(const QString &station, const QDate &day);
+
+	/*
 	 * The zone whose midnight ends a day of `station`: its own, kept from
 	 * its last answer, or the device's until it has given one (sec
 	 * 2.6.5.3). `now_utc` is for a test to name.
@@ -459,6 +468,7 @@ private:
 	 */
 	void queue_pinned(qint64 now_utc);
 	void dispatch_pinned();
+	void attempt_fill(qint64 now_utc);
 	void attempt_radar(qint64 now_utc);
 	void attempt_extended(qint64 now_utc);
 	void attempt_regional();
@@ -555,6 +565,8 @@ private:
 
 	QStringList m_pinned_queue;
 	QString m_pinned_in_flight;
+	QDate m_pinned_day;
+	qint64 m_fill_attempted = 0;
 	QHash<QString, qint64> m_pinned_attempted;
 	qint64 m_radar_attempted = 0;
 	qint64 m_extended_attempted = 0;

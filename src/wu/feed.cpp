@@ -125,6 +125,13 @@ const int backfill_freshness_s = 6 * 3600;
 const int backfill_short_s = 3 * 3600;
 
 /*
+ * How often a missing day is asked for, and how far back one is looked for
+ * (sec 12.13.4). The interval is the observed band's own.
+ */
+const int fill_freshness_s = 10 * 60;
+const int fill_days = 366;
+
+/*
  * How far a fix must land from the last discovery before the station
  * list can have changed (sec 15.7.4).
  *
@@ -489,6 +496,7 @@ bbq_wu_feed::bbq_wu_feed(QObject *parent) : QObject(parent) {
 					        int(measured.size()),
 					        m_history.record_observations(whose, measured));
 				}
+				note_day_filled(whose, m_pinned_day);
 			}
 
 			finish_one();
@@ -749,6 +757,7 @@ void bbq_wu_feed::tick() {
 		 * and these are the least urgent thing the program fetches.
 		 */
 		queue_pinned(now);
+		attempt_fill(now);
 
 		if (overdue(m_radar_attempted, radar_freshness_s, now)) {
 			attempt_radar(now);
@@ -1289,9 +1298,86 @@ void bbq_wu_feed::dispatch_pinned() {
 	 * Yesterday: a pinned station is kept for its history, and a day that
 	 * has ended is asked for once.
 	 */
-	const QString stamp = QStringLiteral("yyyyMMdd");
-	const QString yesterday = station_yesterday(m_pinned_in_flight).toString(stamp);
-	m_client->fetch_observed_pinned(m_pinned_in_flight, yesterday);
+	m_pinned_day = station_yesterday(m_pinned_in_flight);
+	m_client->fetch_observed_pinned(m_pinned_in_flight,
+	                                m_pinned_day.toString(QStringLiteral("yyyyMMdd")));
+}
+
+/*
+ * One missing day, of the watched station or else of a pinned one (sec
+ * 12.13.4). By the pinned stations' way, which archives and says nothing on
+ * the status line, and has one request out at a time.
+ */
+void bbq_wu_feed::attempt_fill(qint64 now_utc) {
+	if (!m_pinned_in_flight.isEmpty() || !m_history.is_open() ||
+	    !overdue(m_fill_attempted, fill_freshness_s, now_utc)) {
+		return;
+	}
+	m_fill_attempted = now_utc;
+	if (m_scheduled) {
+		m_succeeded.insert(QStringLiteral("fill"), now_utc);
+		save_schedule();
+	}
+
+	QStringList stations{m_station_id};
+	for (const bbq_station &one : m_history.pinned_stations()) {
+		stations.append(one.id);
+	}
+	for (const QString &station : stations) {
+		const QDate day = station.isEmpty() ? QDate() : missing_day(station, now_utc);
+		if (!day.isValid()) {
+			continue;
+		}
+		qInfo("bbq-predictor: asking for %s of %s, which the archive lacks",
+		      qUtf8Printable(day.toString(Qt::ISODate)), qUtf8Printable(station));
+		m_pinned_in_flight = station;
+		m_pinned_day = day;
+		++m_outstanding;
+		m_client->fetch_observed_pinned(station, day.toString(QStringLiteral("yyyyMMdd")));
+		return;
+	}
+}
+
+QDate bbq_wu_feed::missing_day(const QString &station, qint64 now_utc) const {
+	const qint64 earliest = m_history.earliest_observation(station);
+	if (earliest <= 0) {
+		return QDate();
+	}
+
+	const QTimeZone zone = station_zone(station);
+	const QDate yesterday = station_yesterday(station, now_utc);
+	const QDate first = qMax(QDateTime::fromSecsSinceEpoch(earliest, zone).date(),
+	                         yesterday.addDays(-fill_days));
+	const QList<QByteArray> asked =
+	        m_history.state_value(QStringLiteral("filled/") + station).split(',');
+
+	for (QDate day = yesterday.addDays(-1); day >= first; day = day.addDays(-1)) {
+		const qint64 newest = m_history.newest_observation(
+		        station, day.startOfDay(zone).toSecsSinceEpoch(),
+		        day.addDays(1).startOfDay(zone).toSecsSinceEpoch());
+		const bool whole = newest != 0 && day_short_by(newest, day, zone) <= backfill_short_s;
+		if (!whole && !asked.contains(day.toString(QStringLiteral("yyyyMMdd")).toLatin1())) {
+			return day;
+		}
+	}
+	return QDate();
+}
+
+void bbq_wu_feed::note_day_filled(const QString &station, const QDate &day) {
+	if (!day.isValid() || !m_history.is_open()) {
+		return;
+	}
+	const QString name = QStringLiteral("filled/") + station;
+	const QByteArray stamp = day.toString(QStringLiteral("yyyyMMdd")).toLatin1();
+	const QByteArray oldest =
+	        day.addDays(-fill_days).toString(QStringLiteral("yyyyMMdd")).toLatin1();
+	QByteArrayList kept{stamp};
+	for (const QByteArray &one : m_history.state_value(name).split(',')) {
+		if (!one.isEmpty() && one != stamp && one > oldest) {
+			kept.append(one);
+		}
+	}
+	m_history.set_state_value(name, kept.join(','));
 }
 
 void bbq_wu_feed::note_partial_store(int given, int stored) {
@@ -1779,6 +1865,12 @@ void bbq_wu_feed::start_provider_round(qint64 now) {
 		if (overdue(m_backfill_attempted, backfill_freshness_s, now)) {
 			attempt_backfill(now);
 		}
+
+		/* The publisher has no heartbeat. A window has one, and the rest
+		 * of a launch goes before a day weeks old. */
+		if (m_scheduled) {
+			attempt_fill(now);
+		}
 	}
 
 	if (m_have_geocode) {
@@ -2256,6 +2348,7 @@ void bbq_wu_feed::load_schedule() {
 
 	/* Not a success but an attempt, as the backfill's interval is (sec 12.13). */
 	m_backfill_attempted = succeeded.value(QStringLiteral("backfill"), 0);
+	m_fill_attempted = succeeded.value(QStringLiteral("fill"), 0);
 
 	if (have_point && !m_have_geocode && std::isfinite(latitude) && std::isfinite(longitude) &&
 	    std::abs(latitude) <= 90.0 && std::abs(longitude) <= 180.0) {

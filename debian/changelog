@@ -1,3 +1,10 @@
+bbq-predictor (0.82-003) unstable; urgency=medium
+
+  * Days missing from a station's history are fetched, one every ten
+    minutes, back to the first that was kept.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Sun, 20 Dec 2026 19:48:40 +0100
+
 bbq-predictor (0.82-002) unstable; urgency=medium
 
   * Weather Underground's forecast temperatures are within a quarter of a
