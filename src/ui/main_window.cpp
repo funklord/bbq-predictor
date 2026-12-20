@@ -92,6 +92,26 @@ QString bbq_smoothing_name(int seconds) {
  */
 const size_t stations_tried = 4;
 
+/* How long a station says nothing before that is mentioned (sec 14.13). A
+ * night without power passes unremarked. */
+const qint64 station_silent_s = 24 * 3600;
+
+/* A line of text over two buttons, hidden, between the verdict and the
+ * graph. */
+QWidget *make_note(QWidget *parent, QLabel *text, QPushButton *left, QPushButton *right,
+                   int button_height) {
+	QWidget *note = new QWidget(parent);
+	text->setWordWrap(true);
+	left->setMinimumHeight(button_height);
+	right->setMinimumHeight(button_height);
+	QGridLayout *rows = new QGridLayout(note);
+	rows->addWidget(text, 0, 0, 1, 2);
+	rows->addWidget(left, 1, 0);
+	rows->addWidget(right, 1, 1);
+	note->hide();
+	return note;
+}
+
 } // namespace
 
 bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
@@ -591,29 +611,32 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 	m_base_margins = layout->contentsMargins();
 	layout->addWidget(m_verdict, 0);
 
-	m_power_note = new QWidget(this);
-	QLabel *power_text = new QLabel(
-	        tr("Power saving stops the home-screen widget from updating while this "
-	           "app is closed. To allow it, open Settings, then Battery, then "
-	           "Unrestricted."),
-	        m_power_note);
-	power_text->setWordWrap(true);
-	QPushButton *power_open = new QPushButton(tr("Settings..."), m_power_note);
-	QPushButton *power_no = new QPushButton(tr("Don't show again"), m_power_note);
-	for (QPushButton *button : {power_open, power_no}) {
-		button->setMinimumHeight(finger_height);
-	}
+	QPushButton *power_open = new QPushButton(tr("Settings..."));
+	QPushButton *power_no = new QPushButton(tr("Don't show again"));
+	m_power_note = make_note(
+	        this,
+	        new QLabel(tr("Power saving stops the home-screen widget from updating while "
+	                      "this app is closed. To allow it, open Settings, then Battery, "
+	                      "then Unrestricted.")),
+	        power_open, power_no, finger_height);
 	connect(power_open, &QPushButton::clicked, this, [] { bbq_open_app_settings(); });
 	connect(power_no, &QPushButton::clicked, this, [this] {
 		bbq_settings::decline_power_note();
 		show_power_note(false);
 	});
-	QGridLayout *power_layout = new QGridLayout(m_power_note);
-	power_layout->addWidget(power_text, 0, 0, 1, 2);
-	power_layout->addWidget(power_open, 1, 0);
-	power_layout->addWidget(power_no, 1, 1);
-	m_power_note->hide();
 	layout->addWidget(m_power_note, 0);
+
+	m_silent_text = new QLabel;
+	m_silent_text->setTextFormat(Qt::PlainText);
+	QPushButton *silent_find = new QPushButton(tr("Find another nearby"));
+	QPushButton *silent_keep = new QPushButton(tr("Keep it"));
+	m_silent_note = make_note(this, m_silent_text, silent_find, silent_keep, finger_height);
+	connect(silent_find, &QPushButton::clicked, this, &bbq_main_window::find_another_station);
+	connect(silent_keep, &QPushButton::clicked, this, [this] {
+		bbq_settings::keep_silent_station(m_feed->station());
+		show_what_is_wanted();
+	});
+	layout->addWidget(m_silent_note, 0);
 
 	layout->addWidget(m_graph, 1);
 	/*
@@ -786,7 +809,10 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 		}
 	});
 
-	connect(m_feed, &bbq_wu_feed::settled, this, &bbq_main_window::settle_place);
+	connect(m_feed, &bbq_wu_feed::settled, this, [this]() {
+		settle_place();
+		judge_station();
+	});
 
 	connect(m_locator, &bbq_locator::unavailable, this,
 	        [this](const QString &reason) {
@@ -1932,6 +1958,8 @@ void bbq_main_window::show_what_is_wanted() {
 	m_freshness_label->setVisible(!m_graph_only || m_trouble);
 	m_power_note->setVisible(!m_graph_only && m_held_back &&
 	                         !bbq_settings::power_note_declined());
+	m_silent_note->setVisible(!m_graph_only && m_silent &&
+	                          bbq_settings::kept_silent_station() != m_feed->station());
 }
 
 void bbq_main_window::offer_controls() {
@@ -2026,6 +2054,72 @@ QString bbq_main_window::no_window_text(qint64 now_utc) const {
  * named while the thermometer stayed with the station watched before, and
  * the one was then scored against the other. Nothing was saved either.
  */
+/*
+ * Half of this program is the station: the measured curve, the reading now,
+ * and the scoring that corrects the forecast. One that stops reporting takes
+ * all three and leaves a graph that looks whole (sec 14.13).
+ */
+void bbq_main_window::judge_station() {
+	const qint64 now = QDateTime::currentSecsSinceEpoch();
+	const QString station = m_feed->station();
+	const bbq_history &store = m_feed->history();
+	const auto arrived = [this](bbq_band band) {
+		const bbq_series *series = m_feed->composite().band(band);
+		return series != nullptr && !series->is_empty();
+	};
+
+	/* The archive is asked and not the observed band, which may hold an old
+	 * day the view was moved to. No forecast either is the network, and
+	 * says nothing of the station; while stations near a place are still
+	 * being tried, the answer is not in. */
+	const bool silent =
+	        !station.isEmpty() && m_candidates.empty() && !m_place.has_value() &&
+	        store.is_open() && !arrived(bbq_band::current) &&
+	        (arrived(bbq_band::nowcast) || arrived(bbq_band::hourly)) &&
+	        store.newest_observation(station, now - station_silent_s, now + 3600) == 0;
+
+	if (silent) {
+		const qint64 last = store.newest_observation(station, 0, now);
+		const QString since =
+		        last == 0 ? tr("%1 reports nothing.").arg(station)
+		                  : tr("%1 has reported nothing since %2.")
+		                            .arg(station, QDateTime::fromSecsSinceEpoch(last).toString(
+		                                                  QStringLiteral("d MMM yyyy")));
+		m_silent_text->setText(
+		        since + QLatin1Char(' ') +
+		        tr("The graph is forecasts alone, and nothing checks them against the weather.") +
+		        (m_none_near ? QLatin1Char(' ') + tr("The nearest others do not answer either.")
+		                     : QString()));
+		if (!m_silent) {
+			qInfo("bbq-predictor: %s gave no reading while the forecast arrived, and its "
+			      "newest in the archive is from %s",
+			      qUtf8Printable(station),
+			      last == 0 ? "never"
+			                : qUtf8Printable(QDateTime::fromSecsSinceEpoch(last).toString(
+			                          Qt::ISODate)));
+		}
+	}
+	if (silent != m_silent) {
+		m_silent = silent;
+		show_what_is_wanted();
+	}
+}
+
+/* The nearest to the silent one that answers, by the way Find takes to a
+ * town: the silent one is tried first and passed over (sec 14.2.2). */
+void bbq_main_window::find_another_station() {
+	for (const bbq_station &one : m_feed->stations()) {
+		if (one.id == m_feed->station() && (one.latitude != 0.0 || one.longitude != 0.0)) {
+			m_place = wanted_place{one.latitude, one.longitude, one.id};
+			m_feed->discover_stations_at(one.latitude, one.longitude);
+			return;
+		}
+	}
+
+	/* Typed in, and it never said where it is. */
+	m_find_button->click();
+}
+
 void bbq_main_window::settle_place() {
 	if (!m_place.has_value()) {
 		judge_candidate();
@@ -2111,6 +2205,7 @@ void bbq_main_window::judge_candidate() {
 		m_feed->set_geocode(nearest.latitude, nearest.longitude, false);
 		watch_station(nearest.id);
 	}
+	m_none_near = true;
 }
 
 void bbq_main_window::watch_station(const QString &id) {
@@ -2167,6 +2262,9 @@ void bbq_main_window::watch_station(const QString &id) {
 	m_last_error.clear();
 
 	m_feed->set_station(wanted);
+	m_silent = false;
+	m_none_near = false;
+	show_what_is_wanted();
 
 	/*
 	 * Its own position, where discovery gave one, rather than waiting for

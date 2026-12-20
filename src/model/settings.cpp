@@ -43,6 +43,7 @@ const char *const key_server_hosts = "server_hosts";
 const char *const key_steadiness = "graph/scale_steadiness";
 const char *const key_power_note = "power_note";
 const char *const key_graph_only = "graph_only";
+const char *const key_kept_station = "kept_silent_station";
 
 } // namespace
 
@@ -275,6 +276,14 @@ bool bbq_settings::power_note_declined() {
 
 void bbq_settings::decline_power_note() {
 	open().setValue(QString::fromLatin1(key_power_note), QStringLiteral("no"));
+}
+
+QString bbq_settings::kept_silent_station() {
+	return open().value(QString::fromLatin1(key_kept_station)).toString();
+}
+
+void bbq_settings::keep_silent_station(const QString &station_id) {
+	open().setValue(QString::fromLatin1(key_kept_station), station_id);
 }
 
 bool bbq_settings::graph_only() {

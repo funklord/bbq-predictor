@@ -43,6 +43,11 @@ public:
 	static bool power_note_declined();
 	static void decline_power_note();
 
+	/* The station somebody keeps watching although it reports nothing
+	 * (sec 14.13). Written only by them saying so. */
+	static QString kept_silent_station();
+	static void keep_silent_station(const QString &station_id);
+
 	/* The graph alone, with everything round it put away (sec 10.10). In
 	 * the file only while it is chosen. */
 	static bool graph_only();

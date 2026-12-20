@@ -246,6 +246,15 @@ private:
 	QWidget *m_power_note = nullptr;
 	bool m_held_back = false;
 
+	/* The watched station has reported nothing for a day while the forecast
+	 * arrived (sec 14.13). Judged as a round settles. */
+	QWidget *m_silent_note = nullptr;
+	QLabel *m_silent_text = nullptr;
+	bool m_silent = false;
+	bool m_none_near = false; /* the others near it were tried as well */
+	void judge_station();
+	void find_another_station();
+
 	/* Asked after a failed fetch (sec 16.138); a seam for the tests. */
 	std::function<bbq_network_block()> m_network_blocked = bbq_network_blocked;
 	void show_power_note(bool held_back);

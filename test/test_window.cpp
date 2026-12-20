@@ -83,6 +83,7 @@ private slots:
 	void a_list_on_a_phone_has_rows_a_finger_can_hit();
 	void a_place_already_chosen_is_not_asked_for();
 	void power_saving_is_mentioned_until_declined();
+	void a_station_gone_silent_is_said_and_another_offered();
 	void the_graph_can_have_the_window_to_itself();
 	void a_cook_says_what_makes_a_good_afternoon();
 	void a_phone_that_keeps_the_network_from_the_app_is_named();
@@ -1924,8 +1925,9 @@ void test_window::power_saving_is_mentioned_until_declined() {
 	window.set_layout(bbq_layout::mobile);
 	const QLayout *rows = window.layout();
 	const int plot = rows->indexOf(window.m_graph);
-	QCOMPARE(rows->indexOf(window.m_verdict), plot - 2);
-	QCOMPARE(rows->indexOf(window.m_power_note), plot - 1);
+	QCOMPARE(rows->indexOf(window.m_verdict), plot - 3);
+	QCOMPARE(rows->indexOf(window.m_power_note), plot - 2);
+	QCOMPARE(rows->indexOf(window.m_silent_note), plot - 1);
 	QCOMPARE(rows->indexOf(window.m_freshness_label), plot + 1);
 
 	/* Allowed in the settings meanwhile, it goes, and nothing is stored. */
@@ -1940,6 +1942,111 @@ void test_window::power_saving_is_mentioned_until_declined() {
 	QVERIFY(!window.m_power_note->isVisible());
 	window.show_power_note(true);
 	QVERIFY2(!window.m_power_note->isVisible(), "it came back after being declined");
+}
+
+/*
+ * A station silent for seven weeks left a whole-looking graph and an HTTP
+ * status under it (sec 14.13).
+ */
+void test_window::a_station_gone_silent_is_said_and_another_offered() {
+	bbq_settings::set_station(QString());
+	QTemporaryDir directory;
+	bbq_main_window window;
+	QVERIFY(window.feed()->open_history(directory.filePath(QStringLiteral("h.sqlite"))));
+	bbq_history &store = window.feed()->history();
+	const auto remember = [&store](const char *id, double latitude, double longitude) {
+		bbq_station one;
+		one.id = QString::fromLatin1(id);
+		one.latitude = latitude;
+		one.longitude = longitude;
+		return store.remember_station(one);
+	};
+	QVERIFY(remember("ITESTGONE", 59.330, 18.060));
+	QVERIFY(remember("ITESTNEAR", 59.335, 18.060));
+	window.refresh_station_list();
+	window.show();
+
+	const qint64 now = QDateTime::currentSecsSinceEpoch();
+	const qint64 day = 24 * 3600;
+	const auto arrives = [&window, now](bbq_band band) {
+		window.feed()->m_composite.set_series(bandful(band, now, 6));
+	};
+	const auto settled = [&window]() { emit window.feed()->settled(); };
+	const auto said = [&window]() { return window.m_silent_note->isVisible(); };
+	const auto press = [&window](int which) {
+		window.m_silent_note->findChildren<QPushButton *>().at(which)->click();
+	};
+
+	window.watch_station(QStringLiteral("ITESTGONE"));
+	store.record_observations(QStringLiteral("ITESTGONE"),
+	                          bandful(bbq_band::observed, now - 53 * day, 6));
+	settled();
+	QVERIFY2(!said(), "no network was blamed on the station");
+	arrives(bbq_band::hourly);
+	settled();
+	QVERIFY(said());
+	const QString when = QDateTime::fromSecsSinceEpoch(now - 53 * day)
+	                             .toString(QStringLiteral("d MMM yyyy"));
+	QVERIFY2(window.m_silent_text->text().contains(when),
+	         qPrintable(window.m_silent_text->text()));
+
+	/* The archived day in view is no sign of life; a reading now is. */
+	window.feed()->m_composite.set_series(
+	        bandful(bbq_band::observed, now - 53 * day, 6));
+	settled();
+	QVERIFY(said());
+	arrives(bbq_band::current);
+	settled();
+	QVERIFY(!said());
+	window.feed()->m_composite.set_series(bbq_series(bbq_band::current, QString()));
+	window.feed()->m_composite.set_series(bbq_series(bbq_band::observed, QString()));
+	settled();
+	QVERIFY(said());
+
+	/* The next nearest is tried, and is kept if it answers. */
+	press(0);
+	QVERIFY(window.m_place.has_value());
+	settled();
+	settled();
+	QCOMPARE(window.feed()->station(), QStringLiteral("ITESTNEAR"));
+	QVERIFY2(!said(), "said of a station not asked yet");
+	arrives(bbq_band::hourly);
+	arrives(bbq_band::current);
+	settled();
+	QCOMPARE(window.feed()->station(), QStringLiteral("ITESTNEAR"));
+	QVERIFY(!said());
+
+	/* Neither answers: back where it was, and that is said. */
+	window.watch_station(QStringLiteral("ITESTGONE"));
+	arrives(bbq_band::hourly);
+	settled();
+	press(0);
+	settled();
+	settled();
+	arrives(bbq_band::hourly);
+	settled();
+	QCOMPARE(window.feed()->station(), QStringLiteral("ITESTGONE"));
+	arrives(bbq_band::hourly);
+	settled();
+	QVERIFY(said());
+	QVERIFY(window.m_silent_text->text().contains(QLatin1String("either")));
+
+	/* Kept by choice, of this station alone. */
+	press(1);
+	QVERIFY(!said());
+	settled();
+	QVERIFY(!said());
+	window.watch_station(QStringLiteral("ITESTNEAR"));
+	arrives(bbq_band::hourly);
+	settled();
+	QVERIFY(said());
+	QCOMPARE(window.m_silent_text->text().left(26), QStringLiteral("ITESTNEAR reports nothing."));
+
+	/* A night's silence passes unremarked. */
+	store.record_observations(QStringLiteral("ITESTNEAR"),
+	                          bandful(bbq_band::observed, now - day / 2, 6));
+	settled();
+	QVERIFY(!said());
 }
 
 int main(int argc, char *argv[]) {

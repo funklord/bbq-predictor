@@ -7463,6 +7463,36 @@ is the rain sample. Both numbers were right and the reading was wrong.
 Checking the table settled it in one query, where the alarm would have
 sent somebody looking for a data-corruption bug that does not exist.
 
+### 14.13 A station that stops reporting is said, and another offered {#silent-station}
+
+Status:  settled 2026-12-20
+Decides: silent-station
+
+ISTOCK877, the station this machine watched, sent its last reading on
+2026-10-28. Found 2026-12-20 by reading the archive for something else: for
+53 days the applet had drawn a whole-looking graph of forecasts, with no
+measured curve, no reading now and nothing scored, since all three come from
+the station. All the window said was "missing: observed current" and an HTTP
+status under the graph, which sec 14.8 and 12.13.3 put there for a fetch that
+fails and a station some hours late. The station is half the program and its
+loss was told as a detail.
+
+So once a round settles with a forecast and without a reading, and the
+archive holds nothing from the station for a day, a note over the graph says
+since when, and offers two things:
+
+- **Find another nearby** goes the way Find takes to a town (sec 14.2.2),
+  from the silent station's own place: the nearest that answers within 20 km
+  is watched. Where none of them does, the watch comes back and the note
+  says that as well.
+- **Keep it** stores the station in `kept_silent_station` and the note stays
+  away for that one, since a station can come back and its archive is worth
+  waiting for. Another falling silent is said again.
+
+**Rejected: moving by itself.** Sec 14.2.2 has that a station somebody
+picked is never moved from, and the archive, the record and the correction
+all belong to a station.
+
 ## 15. A fetching server, published statically
 
 **Proposed by the copyright holder 2026-08-31, decided and built
