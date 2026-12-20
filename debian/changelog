@@ -1,4 +1,4 @@
-bbq-predictor (0.82-001) unstable; urgency=medium
+bbq-predictor (0.82-002) unstable; urgency=medium
 
   * Weather Underground's forecast temperatures are within a quarter of a
     degree where they were whole ones.

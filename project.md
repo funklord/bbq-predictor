@@ -823,9 +823,12 @@ became 3.9 4.3 4.3 4.3 4.3 4.6 4.6 5.0.
 
 So the hourly forecast and the nowcast are asked for twice, and only the
 temperature is taken from the second: rain in hundredths of an inch and wind
-in miles an hour are coarser than what the first has. Where the two answers
-are of other hours, or a quarter of them do not overlap, the first stands as
-it came; so it does where the second fails, which costs the round nothing.
+in miles an hour are coarser than what the first has. The two are
+matched by the hour, since the caches keep them apart and one often begins a
+step after the other: matched by place, the whole refinement was lost for
+some minutes of every quarter hour, seen on the test host of 0.82-001. Where
+a quarter of them do not overlap the first stands as it came; so it does
+where the second fails, which costs the round nothing.
 Two issues a moment apart differ in a few hours, and those keep the whole
 degree.
 

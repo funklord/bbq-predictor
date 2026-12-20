@@ -258,10 +258,28 @@ void test_client::two_roundings_of_a_forecast_narrow_it() {
 	QCOMPARE(mixed.at(1).toDouble(), 4.0);
 	QVERIFY(mixed.at(2).isNull());
 
+	/* Begun an hour later, it is the same forecast still. */
+	const QJsonArray late = bbq_wu_narrow_temperature(document({4, 4, 5, 5}, 0),
+	                                                  document({39, 40, 41, 41}, 3600))
+	                                .object().value(QStringLiteral("temperature")).toArray();
+	QCOMPARE(late.at(0).toDouble(), 4.0);
+	QVERIFY(late.at(1).toDouble() < 4.0);
+	QVERIFY(qAbs(late.at(2).toDouble() - 4.6) < 0.05);
+
+	/* The nowcast has no epochs, only its local times. */
+	const auto local = [](const char *temperature) {
+		return QJsonDocument::fromJson(QByteArray("{\"validTimeLocal\":[\"2026-12-20T19:30:00+0100\","
+		                                          "\"2026-12-20T19:45:00+0100\"],\"temperature\":") +
+		                               temperature + "}");
+	};
+	QVERIFY(bbq_wu_narrow_temperature(local("[4,4]"), local("[39,39]"))
+	                .object().value(QStringLiteral("temperature")).toArray()
+	                .at(1).toDouble() < 4.0);
+
 	/* Not the same forecast: other values, other hours, or no answer. */
 	QCOMPARE(bbq_wu_narrow_temperature(plain, document({50, 50, 39, 39, 39}, 0)), plain);
-	QCOMPARE(bbq_wu_narrow_temperature(plain, document({39, 39, 39, 39, 39}, 3600)), plain);
-	QCOMPARE(bbq_wu_narrow_temperature(plain, document({39, 39}, 0)), plain);
+	QCOMPARE(bbq_wu_narrow_temperature(plain, document({39, 39, 39, 39, 39}, 86400)), plain);
+	QCOMPARE(bbq_wu_narrow_temperature(plain, document({}, 0)), plain);
 	QCOMPARE(bbq_wu_narrow_temperature(plain, QJsonDocument()), plain);
 }
 

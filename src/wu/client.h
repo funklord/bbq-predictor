@@ -90,8 +90,8 @@ QString bbq_wu_query_parameter(const QString &query, const QString &name);
  * `metric`, a forecast in whole degrees Celsius, with each temperature
  * narrowed by the same forecast in whole degrees Fahrenheit (sec 2.6.5.4).
  * Both are the one value rounded, so it lies where the two intervals
- * overlap, and the middle of that is taken. `metric` unchanged where the two
- * are not one forecast: other hours, or too many that do not overlap.
+ * overlap, and the middle of that is taken. An hour the other has not keeps
+ * its own, and so do all where too many do not overlap to be one forecast.
  */
 QJsonDocument bbq_wu_narrow_temperature(const QJsonDocument &metric,
                                         const QJsonDocument &fahrenheit);

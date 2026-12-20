@@ -1,6 +1,7 @@
 #include "wu/client.h"
 
 #include <QCoreApplication>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonParseError>
@@ -382,13 +383,21 @@ QJsonDocument bbq_wu_narrow_temperature(const QJsonDocument &metric,
 	const QJsonArray celsius = narrowed.value(key).toArray();
 	const QJsonArray degrees = other.value(key).toArray();
 
-	if (celsius.isEmpty() || celsius.size() != degrees.size()) {
+	/* By the hour and not by the place in the list: kept apart by the caches
+	 * on the way, one of the two often begins a step later. */
+	const QString utc = QStringLiteral("validTimeUtc");
+	/* The nowcast says its times as text alone. */
+	const QString when = narrowed.contains(utc) ? utc : QStringLiteral("validTimeLocal");
+	const QJsonArray hours = narrowed.value(when).toArray();
+	const QJsonArray other_hours = other.value(when).toArray();
+	if (celsius.isEmpty() || celsius.size() != hours.size() ||
+	    degrees.size() != other_hours.size()) {
 		return metric;
 	}
-	for (const char *when : {"validTimeUtc", "validTimeLocal"}) {
-		const QString name = QString::fromLatin1(when);
-		if (narrowed.value(name) != other.value(name)) {
-			return metric;
+	QHash<QString, double> at;
+	for (qsizetype i = 0; i < degrees.size(); ++i) {
+		if (degrees.at(i).isDouble()) {
+			at.insert(other_hours.at(i).toVariant().toString(), degrees.at(i).toDouble());
 		}
 	}
 
@@ -396,13 +405,13 @@ QJsonDocument bbq_wu_narrow_temperature(const QJsonDocument &metric,
 	int apart = 0;
 	for (qsizetype i = 0; i < celsius.size(); ++i) {
 		const QJsonValue c = celsius.at(i);
-		const QJsonValue f = degrees.at(i);
-		if (!c.isDouble() || !f.isDouble()) {
+		const auto found = at.constFind(hours.at(i).toVariant().toString());
+		if (!c.isDouble() || found == at.constEnd()) {
 			temperatures.append(c);
 			continue;
 		}
-		const double low = qMax(c.toDouble() - 0.5, (f.toDouble() - 0.5 - 32.0) / 1.8);
-		const double high = qMin(c.toDouble() + 0.5, (f.toDouble() + 0.5 - 32.0) / 1.8);
+		const double low = qMax(c.toDouble() - 0.5, (*found - 0.5 - 32.0) / 1.8);
+		const double high = qMin(c.toDouble() + 0.5, (*found + 0.5 - 32.0) / 1.8);
 		/* Issued a moment apart, one hour may differ by itself. */
 		if (low > high) {
 			++apart;
