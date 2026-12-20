@@ -4393,6 +4393,7 @@ reachable by CI, and a file under `~/.claude` is not.
 
     make android            debug build, installable on any device
     make android-aab        the Play bundle; needs a keystore
+    make android-update     the app that updates itself (sec 11.20)
     make android-install    install on the attached device
     make android-run        install and launch
     make android-log        this app's log, and only this app's
@@ -5302,6 +5303,53 @@ Measured after it on the same phone: 11 drop-downs and dialogs opened under
 TalkBack and the same process after each, and 8 rows of 8 chosen by a double
 tap. Without TalkBack, 16 taps on a drop-down with Back 0 to 200 ms after:
 no freeze.
+
+### 11.20 The app updates itself {#self-update}
+
+Status:  settled 2026-12-20
+Decides: self-update
+
+The holder's rule for every Android app (the `android-build` skill), after
+snurra's: `make android-update` builds an app that looks for a newer one at
+`http://vibes.se/bbq-predictor/update/`, fetches it where the network is not
+metered, and puts up a notice whose tap opens Android's installer.
+
+- **No other build has a trace of it.** The classes lie in
+  `android-update/`, outside `android/`; `tool/update_source.py` copies them
+  into a copy of the package source and adds their manifest parts. `Updater`
+  is a ContentProvider, which Android starts with the app's process, so
+  nothing in the program names it. Play forbids an app that updates itself.
+- **It looks a minute after the app starts, and every six hours by a job of
+  its own.** The siblings wait six hours in a thread; nobody keeps a weather
+  app open that long. Like the fetch's, the job is gone after a restart of
+  the phone until the widget or the person starts the app (sec 17.10).
+- **What is offered is believed only where it is signed** by the publishing
+  key, whose public half the app carries (`android-update/publish.pub`).
+  Then the APK fetched is read, and deleted unless it is this package, the
+  version said, newer, and signed as the installed app is. Plain http is
+  enough for that: who sits on the path can withhold an update and no more.
+- **Two keys, made once, outside every tree** in `~/.android-keys`: `make
+  android-release-key`, and the holder's own `make android-publish-key`,
+  whose passphrase is written nowhere. With the release key there, every
+  build is signed with it and is a release one; `tool/update_out.py` refuses
+  an app that can be debugged, which Android lets go back to an older
+  version. Every APK until now was such a one under this account's debug
+  key, so the first of these needs one uninstall.
+- **The Play bundle is signed with the same key**, so that Play's copy
+  installs over this one. `make android-aab` used qmake's own target, which
+  took neither the keystore it had asked for nor `legacyPackaging`, without
+  which there is no TLS (sec 11.6); it deploys as the APK does now and ends
+  with `android-play-check`.
+
+`make check-update`, in `check`, has the app's own `UpdateOffer.java` read
+what `tool/update_out.py` writes, and ten wrong offers.
+
+Seen 2026-12-20 on an API 36 emulator, with keys made for the test: 0.81-001
+fetched an 0.81-002 signed by another key and deleted it, saying so; the
+right one was told of in a notice after Android had asked about notices, its
+tap opened the installer, and after Update the app was 0.81-002 with its
+first install date and the notice gone. No phone has had it: the holder has
+the publishing key still to make.
 
 ## 12. The history is permanent, the forecasts are not
 

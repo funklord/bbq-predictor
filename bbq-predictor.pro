@@ -35,7 +35,11 @@ android {
 	# it carries a permission. Taken verbatim from the Qt template and
 	# changed in exactly one place, so a Qt upgrade can be diffed against
 	# the new template rather than guessed at.
+	#
+	# A build that updates itself is given a copy with the updater in it
+	# (sec 11.20).
 	ANDROID_PACKAGE_SOURCE_DIR = $$PWD/android
+	!isEmpty(BBQ_PACKAGE_SOURCE): ANDROID_PACKAGE_SOURCE_DIR = $$BBQ_PACKAGE_SOURCE
 
 	# Play rejects any upload whose versionCode does not exceed the last it
 	# accepted, so a hardcoded number allows one upload and blocks every

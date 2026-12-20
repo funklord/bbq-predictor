@@ -56,6 +56,11 @@
 #   make android-log       -- follow this app's log, and only this app's
 #   make android-uninstall -- remove it from the phone
 #   make android-aab       -- the Play bundle instead; needs a keystore
+#   make android-update    -- the app that updates itself, and what the
+#                             holder's server offers it (sec 11.20)
+#   make android-update-sign  -- that one's last step alone, which asks for
+#                             the publishing key's passphrase
+#   make android-release-key, android-publish-key  -- the two keys, once
 #
 #   The android-* targets from `install` down need a device on adb.
 #   Note `make install` is the DESKTOP one -- it installs the binary and
@@ -165,8 +170,27 @@ endif
 # can use ANDROID_ABI and friends without redefining any of them.
 include tool/android.mk
 
-ANDROID_BUILD_DIR ?= build-android-$(ANDROID_ABI)
+ANDROID_BUILD_DIR ?= build-android-$(ANDROID_ABI)$(if $(ANDROID_UPDATE_URL),-update)
 ANDROID_ARTIFACT = $(ANDROID_BUILD_DIR)/$(TARGET)-$(VERSION)-$(ANDROID_ABI).apk
+
+# The app's own key, outside every tree, its password in the file beside it.
+# With it the package is a release one, which cannot be debugged; without,
+# this account's debug key signs, and the package installs over no release.
+ANDROID_KEYS ?= $(HOME)/.android-keys
+ANDROID_KEYSTORE ?= $(wildcard $(ANDROID_KEYS)/$(TARGET)-release.jks)
+ANDROID_KEYSTORE_PASS_FILE ?= $(basename $(ANDROID_KEYSTORE)).pass
+ANDROID_KEY_ALIAS ?= $(TARGET)
+ANDROID_TOOLS = $(lastword $(sort $(wildcard $(ANDROID_SDK_ROOT)/build-tools/*)))
+
+# Updates from the holder's server (project.md sec 11.20): android-update
+# sets ANDROID_UPDATE_URL, and with it the build directory. latest.txt is
+# signed by a key of its own, which only the holder can use; its public
+# half, committed, goes into the app.
+ANDROID_UPDATE_OUT ?= build-android-update
+ANDROID_UPDATE_ADDRESS ?= http://vibes.se/$(TARGET)/update/
+ANDROID_PUBLISH_KEY ?= $(ANDROID_KEYS)/$(TARGET)-publish.pem
+ANDROID_PUBLISH_PUBLIC ?= android-update/publish.pub
+ANDROID_PACKAGE_SOURCE = $(ANDROID_BUILD_DIR)/package-source
 
 # Where a build lands, and why a custom BUILD_DIR must not land here.
 #
@@ -509,6 +533,7 @@ $(ANDROID_BUILD_DIR)/Makefile: android-check $(ANDROID_KIT_SOURCE) bbq-predictor
 	cd $(ANDROID_BUILD_DIR) && $(QT_ANDROID_ROOT)/bin/qmake \
 	        $(CURDIR)/bbq-predictor.pro $(QMAKE_CONFIG) \
 	        BBQ_VERSION=$(VERSION) BBQ_VERSION_CODE=$(ANDROID_VERSION_CODE) \
+	        $(if $(ANDROID_UPDATE_URL),BBQ_PACKAGE_SOURCE=$(abspath $(ANDROID_PACKAGE_SOURCE))) \
 	        BBQ_TARGET_API=$(ANDROID_TARGET_API)
 
 # The Qt plugins the package carries (project.md sec 11.16), named because
@@ -560,7 +585,19 @@ endef
 # not work: from a clean tree that leaves no Gradle project at all. It
 # appeared to work only because a previous build had left one behind, which
 # is the same stale-state trap this project keeps finding.
-android: android-fresh $(ANDROID_BUILD_DIR)/Makefile
+# The updater's parts, into a copy of android/ (sec 11.20).
+android-update-source:
+	@test -r "$(ANDROID_PUBLISH_PUBLIC)" || { \
+		echo "android: an updating build carries $(ANDROID_PUBLISH_PUBLIC), and there is none." >&2; \
+		echo "android:   The holder makes the key, once: make android-publish-key" >&2; exit 1; }
+	@test -n "$(ANDROID_KEYSTORE)" || { \
+		echo "android: an updating build is signed with $(TARGET)'s own key, and there is no" >&2; \
+		echo "android:   $(ANDROID_KEYS)/$(TARGET)-release.jks. Once: make android-release-key" >&2; exit 1; }
+	@mkdir -p $(ANDROID_BUILD_DIR)
+	python3 tool/update_source.py android android-update $(ANDROID_PACKAGE_SOURCE) \
+	        "$(ANDROID_UPDATE_URL)" $(ANDROID_PUBLISH_PUBLIC)
+
+android: android-fresh $(if $(ANDROID_UPDATE_URL),android-update-source) $(ANDROID_BUILD_DIR)/Makefile
 	#
 	# android-fresh removes the APK Gradle left last time: Gradle reopens
 	# one already on disk and pads the holes it cannot reuse with nameless
@@ -591,23 +628,88 @@ android: android-fresh $(ANDROID_BUILD_DIR)/Makefile
 	        --android-platform $(ANDROID_PLATFORM) \
 	        --apk $(ANDROID_BUILD_DIR)/android-build/$(TARGET).apk
 	cd $(ANDROID_BUILD_DIR)/android-build && ./gradlew \
-	        -PlegacyPackaging=true assembleDebug
-	@src=$$(find $(ANDROID_BUILD_DIR)/android-build/build/outputs/apk \
+	        -PlegacyPackaging=true $(if $(ANDROID_KEYSTORE),assembleRelease,assembleDebug)
+	@src=$$(find $(ANDROID_BUILD_DIR)/android-build/build/outputs/apk/$(if $(ANDROID_KEYSTORE),release,debug) \
 	        -name '*.apk' -print -quit); \
 	if [ -z "$$src" ]; then echo "android: no .apk was produced" >&2; exit 1; fi; \
-	cp "$$src" $(ANDROID_ARTIFACT); \
+	if [ -z "$(ANDROID_KEYSTORE)" ]; then \
+		echo "android: no $(ANDROID_KEYS)/$(TARGET)-release.jks: signed with the debug key" >&2; \
+		cp "$$src" $(ANDROID_ARTIFACT) || exit 1; \
+	else \
+		$(ANDROID_TOOLS)/zipalign -f -P 16 4 "$$src" $(ANDROID_BUILD_DIR)/aligned.apk && \
+		$(ANDROID_TOOLS)/apksigner sign --ks $(ANDROID_KEYSTORE) --ks-key-alias $(ANDROID_KEY_ALIAS) \
+			--ks-pass file:$(ANDROID_KEYSTORE_PASS_FILE) --v4-signing-enabled false \
+			--out $(ANDROID_ARTIFACT) $(ANDROID_BUILD_DIR)/aligned.apk || exit 1; \
+		rm -f $(ANDROID_BUILD_DIR)/aligned.apk; \
+	fi; \
 	echo "android: $(ANDROID_ARTIFACT)"
 	$(call android_verify_signature,$(ANDROID_ARTIFACT))
 
+# The app that updates itself, and what the server offers it, in
+# ANDROID_UPDATE_OUT. Signing asks for the publishing key's passphrase, so
+# the last step is the holder's, alone as android-update-sign.
+android-update:
+	$(MAKE) --no-print-directory android ANDROID_UPDATE_URL=$(ANDROID_UPDATE_ADDRESS)
+	$(MAKE) --no-print-directory android-update-sign
+
+android-update-sign:
+	python3 tool/update_out.py \
+	        build-android-$(ANDROID_ABI)-update/$(TARGET)-$(VERSION)-$(ANDROID_ABI).apk \
+	        $(ANDROID_TOOLS)/aapt2 $(ANDROID_UPDATE_OUT) $(ANDROID_PUBLISH_KEY) $(ANDROID_PUBLISH_PUBLIC)
+
+# Each once, and neither replaces a key that is there. The release key signs
+# the app for as long as it lives; its password is made up, and kept beside it.
+android-release-key:
+	@test ! -e "$(ANDROID_KEYS)/$(TARGET)-release.jks" || { \
+		echo "android: $(TARGET)'s release key is there already, and is not replaced" >&2; exit 1; }
+	@umask 077; key="$(ANDROID_KEYS)/$(TARGET)-release"; mkdir -p "$(ANDROID_KEYS)" && \
+	openssl rand -hex 16 > "$$key.pass" && \
+	keytool -genkeypair -storetype PKCS12 -keystore "$$key.jks" -alias $(ANDROID_KEY_ALIAS) \
+	        -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=$(TARGET), O=vibes.se" \
+	        -storepass:file "$$key.pass" && echo "android: $$key.jks; losing it ends updates"
+
+# The holder's: asks for a passphrase, which is written nowhere.
+android-publish-key:
+	@test ! -e "$(ANDROID_PUBLISH_KEY)" || { \
+		echo "android: $(ANDROID_PUBLISH_KEY) is there already, and is not replaced" >&2; exit 1; }
+	@umask 077; mkdir -p $(dir $(ANDROID_PUBLISH_KEY)) && \
+	openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -aes-256-cbc -out $(ANDROID_PUBLISH_KEY)
+	@echo "Once more, to take its public half out:"
+	@openssl pkey -in $(ANDROID_PUBLISH_KEY) -pubout -out $(ANDROID_PUBLISH_PUBLIC)
+	@chmod 644 $(ANDROID_PUBLISH_PUBLIC); echo "android: $(ANDROID_PUBLISH_PUBLIC) goes into the tree: commit it"
+
+# The Play bundle. Deployed here as the APK is, and not by qmake's own `aab`
+# target, which takes nothing from us: it was neither signed with the
+# keystore this asked for nor given legacyPackaging, without which there is
+# no TLS (sec 11.6). Play forbids an app that updates itself, so never with
+# ANDROID_UPDATE_URL. Read back at the end as Play would.
+ANDROID_AAB = $(ANDROID_BUILD_DIR)/$(TARGET)-$(VERSION)-$(ANDROID_ABI).aab
+ANDROID_GRADLE_AAB = $(ANDROID_BUILD_DIR)/android-build/build/outputs/bundle/release/android-build-release.aab
+
 android-aab: $(ANDROID_BUILD_DIR)/Makefile
-	@if [ -z "$(ANDROID_KEYSTORE)" ]; then \
-		echo "android-aab: ANDROID_KEYSTORE is not set." >&2; \
+	@if [ ! -f "$(ANDROID_KEYSTORE)" ]; then \
+		echo "android-aab: no keystore: ANDROID_KEYSTORE is '$(ANDROID_KEYSTORE)'." >&2; \
 		echo "android-aab:   Play will not take a debug-signed bundle, and a" >&2; \
 		echo "android-aab:   versionCode it HAS taken cannot be reused." >&2; \
+		echo "android-aab:   make android-release-key makes one, once." >&2; \
 		exit 1; \
 	fi
+	@if [ -n "$(ANDROID_UPDATE_URL)" ]; then \
+		echo "android-aab: Play takes no app that updates itself" >&2; exit 1; fi
+	rm -rf $(ANDROID_BUILD_DIR)/android-build/libs
+	rm -f $(ANDROID_GRADLE_AAB)
+	$(MAKE) -C $(ANDROID_BUILD_DIR) apk_install_target
 	$(bbq_android_plugins)
-	$(MAKE) -C $(ANDROID_BUILD_DIR) aab
+	@pass=$$(cat "$(ANDROID_KEYSTORE_PASS_FILE)") || exit 1; \
+	QT_ANDROID_KEYSTORE_STORE_PASS="$$pass" QT_ANDROID_KEYSTORE_KEY_PASS="$$pass" \
+	ORG_GRADLE_PROJECT_legacyPackaging=true \
+	$(ANDROID_DEPLOY_QT) \
+	        --input $(ANDROID_BUILD_DIR)/android-$(TARGET)-deployment-settings.json \
+	        --output $(ANDROID_BUILD_DIR)/android-build \
+	        --android-platform $(ANDROID_PLATFORM) \
+	        --aab --release --sign "$(ANDROID_KEYSTORE)" "$(ANDROID_KEY_ALIAS)"
+	cp $(ANDROID_GRADLE_AAB) $(ANDROID_AAB)
+	$(MAKE) --no-print-directory android-play-check ANDROID_AAB=$(ANDROID_AAB)
 
 # --- the suite ---------------------------------------------------------
 # A directory of its own for the server-only suite, which builds fewer
@@ -812,7 +914,20 @@ style-signals:
 # `test` joined this the moment test/ became real, which was the whole
 # point of the target that failed until then.
 check: style test check-publish-libraries check-depends check-android-compile \
-       check-config-changes
+       check-config-changes check-update
+
+# What a phone believes of an offer (sec 11.20): tool/update_out.py's, read by
+# the app's own UpdateOffer.java on this machine, and wrong ones refused. And
+# the updater compiled, since no other build has it.
+check-update:
+	python3 tool/test_update.py
+	@jar=$(ANDROID_SDK_ROOT)/platforms/$(ANDROID_PLATFORM)/android.jar; \
+	if [ "$(ANDROID_COMPILE)" = no ]; then \
+		echo "check-update: the updater is not compiled, because ANDROID_COMPILE=no"; exit 0; fi; \
+	mkdir -p $(BUILD_DIR)/update-classes && \
+	javac -Xlint:deprecation -Werror -cp "$$jar" -d $(BUILD_DIR)/update-classes \
+	        $$(find android-update/src -name '*.java') && echo "check-update: the updater compiles"
+	@if command -v tolk >/dev/null 2>&1; then tolk check android-update/src; fi
 
 # THE ANDROID-ONLY CODE, COMPILED (project.md sec 11.13).
 #
@@ -1210,7 +1325,7 @@ endef
 
 veryclean: clean
 	$(call bbq_remove_tree,$(BUILD_DIR) $(TEST_BUILD_DIR) build-test-server $(ANDROID_BUILD_DIR) \
-	        $(ANDROID_COMPILE_DIR) $(DEB_BUILD_DIR))
+	        build-android-$(ANDROID_ABI)-update $(ANDROID_COMPILE_DIR) $(DEB_BUILD_DIR))
 	rm -f $(TARGET) $(SERVE_TARGET) $(PUBLISH_TARGET)
 
 # The package build's tree alone: what a bare dpkg-buildpackage cleans
@@ -1240,5 +1355,6 @@ FORCE:
         style-wiring style-setup style-tests style-links test-clocks fuzz-serve fuzz-wire \
         fuzz-providers \
         submodules check-publish-libraries check-depends check-android-compile \
-        android android-aab \
+        android android-aab android-update android-update-sign android-update-source \
+        android-release-key android-publish-key check-update \
         deb-daedalus deb-clean check-boot install install-applet install-server uninstall clean veryclean distclean help

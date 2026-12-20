@@ -292,6 +292,11 @@ archive it builds is deliberately readable.
 attached device -- `make android-check` says what is missing first, by
 name, rather than failing halfway through Gradle.
 
+`make android-update` builds one that keeps itself current from a web
+server, and writes what that server offers. It needs two keys, made once by
+`make android-release-key` and `make android-publish-key`; project.md sec
+11.20 has why there are two.
+
 There is a home-screen widget. Add it from the launcher's widget picker;
 it draws the graph and **says how old that picture is** once it is more
 than twenty minutes stale, because a forecast that looks current and is
