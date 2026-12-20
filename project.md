@@ -5225,14 +5225,13 @@ API 36 phone on a busy machine, a tap on a drop-down and Back 0, 50, 100
 or 200 ms after it froze the app within two tries, every time; 400 ms
 later it never did.
 
-So `BackKey.java` takes the key off the window's callback and queues it for
-Qt without waiting, and the filter asks Android to put the app away when
-nothing was open. It wraps the callback rather than being an activity of
-our own, since a home-screen icon names its activity and goes with that
-name. `enableOnBackInvokedCallback` is off in the manifest: on, a swipe
-goes to a callback of Qt's that waits in the same way, and the button's
-Back came twice. What is lost is Android's preview of the home screen
-behind a swipe, which Qt's callback did not draw either.
+So Back is taken off the window's callback and queued for Qt without
+waiting, and the filter asks Android to put the app away when nothing was
+open. It wraps the callback rather than being an activity of our own, since
+a home-screen icon names its activity and goes with that name. The Java for
+it was our `BackKey.java` until 2026-12-20; `qtkit.pri` brings its own now,
+which takes the swipe's callback as well, so the manifest no longer turns
+`enableOnBackInvokedCallback` off.
 
 Measured after it: 70 taps each followed by Back at those delays, no freeze
 and no exit; 60 taps of 0 to 200 ms, 60 lists opened, where one in three

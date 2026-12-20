@@ -20,6 +20,7 @@
 #include "cli/options.h"
 #include "qtkit/qtkit_back_key.h"
 #include "qtkit/qtkit_finger.h"
+#include "qtkit/qtkit_plain.h"
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_surface_guard.h"
 #include "ui/accessibility.h"
@@ -1151,6 +1152,10 @@ int main(int argc, char *argv[]) {
 	 * aborts as a second one opens, and every drop-down is one (sec 11.19). */
 	qtkit_guard_surfaces(*qApp);
 
+	/* Places and stations are named by whoever answers, and a label or a
+	 * tooltip shows a name as it is, never as styled text. */
+	qtkit_show_words_as_written(*qApp);
+
 	/*
 	 * A tray applet must not exit when its window is closed -- closing
 	 * the window is how it gets put away, not how it is quit.
@@ -1191,8 +1196,7 @@ int main(int argc, char *argv[]) {
 	}
 #endif
 #ifdef Q_OS_ANDROID
-	qtkit_back_key *const back = new qtkit_back_key(*qApp);
-	back->take_from_android("se/vibes/bbq_predictor/BackKey");
+	new qtkit_back_key(*qApp);
 #endif
 	bbq_tray_icon tray;
 
