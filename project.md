@@ -811,6 +811,28 @@ The zone is in every reply of a station's, and is kept beside the archive as
 `zone/<station>`, so that the first request after a start has it as well.
 Until a station has answered once, the device's stands in.
 
+#### 2.6.5.4 Two roundings of one forecast
+
+The forecasts' endpoints refuse `numericPrecision` (sec 2.6.5.2), and whole
+degrees Celsius draw a staircase on the one curve the program is for. The
+same forecast in Fahrenheit is the same value rounded another way: each says
+an interval, 1 C wide and 0.56 C wide, and the value lies in both. The
+middle of the overlap is off by at most 0.28 C and by less than half as much
+on average as the whole degree is. Stockholm, 2026-12-20: 4 4 4 4 4 5 5 5
+became 3.9 4.3 4.3 4.3 4.3 4.6 4.6 5.0.
+
+So the hourly forecast and the nowcast are asked for twice, and only the
+temperature is taken from the second: rain in hundredths of an inch and wind
+in miles an hour are coarser than what the first has. Where the two answers
+are of other hours, or a quarter of them do not overlap, the first stands as
+it came; so it does where the second fails, which costs the round nothing.
+Two issues a moment apart differ in a few hours, and those keep the whole
+degree.
+
+**The cost is five requests an hour more for a station**, against the 2000
+the server allows itself and the 241 it spent. Rejected: asking in
+Fahrenheit alone, which would pay for the temperature with the rain.
+
 ### 2.6.6 What follows from pinning
 
 - **Discovery is a separate, explicit act.** Finding candidate stations

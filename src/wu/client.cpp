@@ -1,6 +1,8 @@
 #include "wu/client.h"
 
 #include <QCoreApplication>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QJsonParseError>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -52,6 +54,9 @@ bool is_discovery(bbq_wu_product product) {
 	const bool near = product == bbq_wu_product::nearby;
 	return near || product == bbq_wu_product::place_search;
 }
+
+/* For a forecast's second asking (sec 2.6.5.4). */
+const char *const fahrenheit_query = "units=e&language=en-US&format=json";
 
 /* What goes with every request for `path`. */
 QString fixed_query(bbq_wu_product product, const QString &path) {
@@ -341,8 +346,77 @@ void bbq_wu_client::send(bbq_wu_product product, const QString &path,
 			return;
 		}
 
+		if (product == bbq_wu_product::hourly || product == bbq_wu_product::nowcast) {
+			refine(product, path, query, document);
+			return;
+		}
+
 		emit ready(product, document);
 	});
+}
+
+void bbq_wu_client::refine(bbq_wu_product product, const QString &path,
+                           const QString &query, const QJsonDocument &metric) {
+	QNetworkRequest request(QUrl(QStringLiteral("%1%2?apiKey=%3&%4&%5")
+	                                     .arg(QString::fromLatin1(api_host), path,
+	                                          m_keys->key(), query,
+	                                          QString::fromLatin1(fahrenheit_query))));
+	request.setRawHeader("Accept-Encoding", "identity");
+	QNetworkReply *reply = m_net->get(request);
+	++m_sent;
+
+	connect(reply, &QNetworkReply::finished, this, [this, reply, product, metric]() {
+		reply->deleteLater();
+		emit ready(product, reply->error() == QNetworkReply::NoError
+		                            ? bbq_wu_narrow_temperature(
+		                                      metric, QJsonDocument::fromJson(reply->readAll()))
+		                            : metric);
+	});
+}
+
+QJsonDocument bbq_wu_narrow_temperature(const QJsonDocument &metric,
+                                        const QJsonDocument &fahrenheit) {
+	const QString key = QStringLiteral("temperature");
+	QJsonObject narrowed = metric.object();
+	const QJsonObject other = fahrenheit.object();
+	const QJsonArray celsius = narrowed.value(key).toArray();
+	const QJsonArray degrees = other.value(key).toArray();
+
+	if (celsius.isEmpty() || celsius.size() != degrees.size()) {
+		return metric;
+	}
+	for (const char *when : {"validTimeUtc", "validTimeLocal"}) {
+		const QString name = QString::fromLatin1(when);
+		if (narrowed.value(name) != other.value(name)) {
+			return metric;
+		}
+	}
+
+	QJsonArray temperatures;
+	int apart = 0;
+	for (qsizetype i = 0; i < celsius.size(); ++i) {
+		const QJsonValue c = celsius.at(i);
+		const QJsonValue f = degrees.at(i);
+		if (!c.isDouble() || !f.isDouble()) {
+			temperatures.append(c);
+			continue;
+		}
+		const double low = qMax(c.toDouble() - 0.5, (f.toDouble() - 0.5 - 32.0) / 1.8);
+		const double high = qMin(c.toDouble() + 0.5, (f.toDouble() + 0.5 - 32.0) / 1.8);
+		/* Issued a moment apart, one hour may differ by itself. */
+		if (low > high) {
+			++apart;
+			temperatures.append(c);
+			continue;
+		}
+		temperatures.append((low + high) / 2.0);
+	}
+	if (apart * 4 > celsius.size()) {
+		return metric;
+	}
+
+	narrowed.insert(key, temperatures);
+	return QJsonDocument(narrowed);
 }
 
 QString bbq_wu_no_data_message(bbq_wu_product product, int status, const QString &date) {

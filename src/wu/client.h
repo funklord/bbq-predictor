@@ -86,6 +86,16 @@ QString bbq_wu_query_parameter(const QString &query, const QString &name);
  * once on a 401, which is what a rotation looks like from out here
  * (sec 2.3).
  */
+/*
+ * `metric`, a forecast in whole degrees Celsius, with each temperature
+ * narrowed by the same forecast in whole degrees Fahrenheit (sec 2.6.5.4).
+ * Both are the one value rounded, so it lies where the two intervals
+ * overlap, and the middle of that is taken. `metric` unchanged where the two
+ * are not one forecast: other hours, or too many that do not overlap.
+ */
+QJsonDocument bbq_wu_narrow_temperature(const QJsonDocument &metric,
+                                        const QJsonDocument &fahrenheit);
+
 class bbq_wu_client : public QObject {
 	Q_OBJECT
 
@@ -190,6 +200,12 @@ private:
 
 	void send(bbq_wu_product product, const QString &path,
 	          const QString &query, bool may_retry);
+
+	/* The same forecast asked for in Fahrenheit, and `metric` handed on
+	 * with its temperatures narrowed by it; as it came where that one does
+	 * not answer (sec 2.6.5.4). */
+	void refine(bbq_wu_product product, const QString &path, const QString &query,
+	            const QJsonDocument &metric);
 
 	QNetworkAccessManager *m_net;
 	bbq_wu_key_source *m_keys;

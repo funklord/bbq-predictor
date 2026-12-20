@@ -1,3 +1,6 @@
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QNetworkProxy>
 #include <QSet>
@@ -39,6 +42,7 @@ private slots:
 	void a_query_parameter_is_read_back_by_name();
 	void a_failed_key_page_says_what_the_server_answered();
 	void an_empty_answer_blames_a_station_only_where_one_was_asked();
+	void two_roundings_of_a_forecast_narrow_it();
 	void only_a_key_a_weather_endpoint_used_is_taken();
 	void the_site_key_is_taken_by_name_and_nothing_else_from_the_blob();
 	void a_page_without_a_key_is_tried_again();
@@ -206,6 +210,59 @@ void test_client::api_requests_ask_for_identity_encoding() {
 	const QUrl hourly = next();
 	QVERIFY(hourly.isValid());
 	QVERIFY(!hourly.query().contains(tenths));
+}
+
+/*
+ * Two roundings of one forecast say more than either (sec 2.6.5.4).
+ */
+void test_client::two_roundings_of_a_forecast_narrow_it() {
+	const auto document = [](const QList<QVariant> &temperature, qint64 first) {
+		QJsonArray when;
+		for (qsizetype i = 0; i < temperature.size(); ++i) {
+			when.append(first + 3600 * i);
+		}
+		return QJsonDocument(QJsonObject{
+			        {QStringLiteral("validTimeUtc"), when},
+			        {QStringLiteral("qpf"), QStringLiteral("untouched")},
+			        {QStringLiteral("temperature"), QJsonArray::fromVariantList(temperature)}});
+	};
+
+	/* Every tenth from -20 to 40, rounded both ways as WU does it. */
+	QList<QVariant> celsius, fahrenheit;
+	for (int tenth = -200; tenth <= 400; ++tenth) {
+		celsius << qRound(tenth / 10.0);
+		fahrenheit << qRound(tenth * 0.18 + 32.0);
+	}
+	const QJsonObject both = bbq_wu_narrow_temperature(document(celsius, 0),
+	                                                   document(fahrenheit, 0)).object();
+	const QJsonArray narrowed = both.value(QStringLiteral("temperature")).toArray();
+	QCOMPARE(both.value(QStringLiteral("qpf")).toString(), QStringLiteral("untouched"));
+	QCOMPARE(narrowed.size(), celsius.size());
+	double worst = 0.0;
+	double off = 0.0;
+	double off_whole = 0.0;
+	for (int i = 0; i < narrowed.size(); ++i) {
+		const double truth = (i - 200) / 10.0;
+		worst = qMax(worst, qAbs(narrowed.at(i).toDouble() - truth));
+		off += qAbs(narrowed.at(i).toDouble() - truth) / narrowed.size();
+		off_whole += qAbs(celsius.at(i).toDouble() - truth) / narrowed.size();
+	}
+	QVERIFY2(worst < 0.29, qPrintable(QString::number(worst)));
+	QVERIFY2(off < off_whole / 2, qPrintable(QString::number(off / off_whole)));
+
+	/* One hour apart from the rest keeps its own; a hole stays one. */
+	const QJsonDocument plain = document({4, 4, QVariant(), 4, 4}, 0);
+	const QJsonArray mixed = bbq_wu_narrow_temperature(plain, document({39, 50, 39, 39, 39}, 0))
+	                                 .object().value(QStringLiteral("temperature")).toArray();
+	QVERIFY(mixed.at(0).toDouble() < 4.0);
+	QCOMPARE(mixed.at(1).toDouble(), 4.0);
+	QVERIFY(mixed.at(2).isNull());
+
+	/* Not the same forecast: other values, other hours, or no answer. */
+	QCOMPARE(bbq_wu_narrow_temperature(plain, document({50, 50, 39, 39, 39}, 0)), plain);
+	QCOMPARE(bbq_wu_narrow_temperature(plain, document({39, 39, 39, 39, 39}, 3600)), plain);
+	QCOMPARE(bbq_wu_narrow_temperature(plain, document({39, 39}, 0)), plain);
+	QCOMPARE(bbq_wu_narrow_temperature(plain, QJsonDocument()), plain);
 }
 
 /*
