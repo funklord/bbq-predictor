@@ -48,6 +48,7 @@ private slots:
 	void a_station_that_stops_reporting_is_named();
 	void a_day_the_store_already_holds_whole_is_not_asked_for();
 	void a_day_with_a_hole_in_it_is_still_asked_for();
+	void a_day_ends_at_the_stations_own_midnight();
 	void the_pinned_queue_is_built_from_that_decision();
 	void initTestCase();
 	void a_fix_that_has_not_moved_does_not_rediscover();
@@ -978,6 +979,49 @@ void test_feed::a_day_the_store_already_holds_whole_is_not_asked_for() {
 
 	QVERIFY2(!feed.is_busy(),
 	         "a day the store already holds whole was asked for again");
+}
+
+/*
+ * The device's midnight ended a station's day: read from elsewhere, its day
+ * was asked for while it was still going on, and a station in order was said
+ * to have stopped (sec 2.6.5.3).
+ */
+void test_feed::a_day_ends_at_the_stations_own_midnight() {
+	QTemporaryDir scratch;
+	bbq_wu_feed feed;
+	const QString station = QStringLiteral("ITEST1");
+	feed.set_station(station);
+	QVERIFY(feed.open_history(scratch.filePath(QStringLiteral("h.sqlite"))));
+	QCOMPARE(feed.station_zone(station), QTimeZone::systemTimeZone());
+
+	/* 2026-12-20 10:30 UTC: the 21st on Kiritimati, the 19th in Pago Pago
+	 * until 11:00, whatever zone this runs in. */
+	const qint64 now = 1797762600;
+	const auto seen_in = [&feed, &station](const char *zone, qint64 newest) {
+		bbq_series seen = observed_of(newest, 1, 3.5);
+		seen.set_zone(QTimeZone(zone));
+		feed.keep_station_zone(station, seen);
+		return seen;
+	};
+	seen_in("Pacific/Kiritimati", now);
+	QCOMPARE(feed.station_yesterday(station, now), QDate(2026, 12, 20));
+	QCOMPARE(feed.station_yesterday(QStringLiteral("IOTHER"), now),
+	         QDateTime::fromSecsSinceEpoch(now).date().addDays(-1));
+	seen_in("Pacific/Pago_Pago", now);
+	QCOMPARE(feed.station_yesterday(station, now), QDate(2026, 12, 18));
+
+	/* A whole day, read two hours after it ended there: 11:00 UTC for one
+	 * and 10:00 for the other, so in no zone are both midnights. */
+	QSignalSpy complaints(&feed, &bbq_wu_feed::band_failed);
+	const qint64 pago_midnight = 1797764400;
+	feed.check_day_is_whole(seen_in("Pacific/Pago_Pago", pago_midnight - 300),
+	                        pago_midnight + 7200);
+	feed.report_observed_staleness(pago_midnight + 7200);
+	const qint64 kiritimati_midnight = 1797760800;
+	feed.check_day_is_whole(seen_in("Pacific/Kiritimati", kiritimati_midnight - 300),
+	                        kiritimati_midnight + 7200);
+	feed.report_observed_staleness(kiritimati_midnight + 7200);
+	QCOMPARE(complaints.count(), 0);
 }
 
 void test_feed::a_day_with_a_hole_in_it_is_still_asked_for() {

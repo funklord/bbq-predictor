@@ -797,6 +797,20 @@ stored before this stays as it came.
 IJOHAN69 over the same two days, an empty store, a minute apart: 234 samples
 and a hole of four and a half hours before, 513 and none after.
 
+#### 2.6.5.3 A station's day ends at its own midnight
+
+Found 2026-12-20 by reading what else judged a day. The device's clock said
+which day was yesterday and where today began, so away from the station's
+zone both were wrong. Read in Thailand, a Stockholm day was asked for at
+18:00 its own time, and the answer, two thirds of a day, was kept for the
+next 24 hours (sec 2.6.5.2); and in the Thai morning a whole day that had
+ended was a station silent for hours. The publisher serves stations of any
+zone from one clock.
+
+The zone is in every reply of a station's, and is kept beside the archive as
+`zone/<station>`, so that the first request after a start has it as well.
+Until a station has answered once, the device's stands in.
+
 ### 2.6.6 What follows from pinning
 
 - **Discovery is a separate, explicit act.** Finding candidate stations

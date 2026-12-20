@@ -412,6 +412,15 @@ private:
 	QDate backfill_day_wanted(const QString &station) const;
 
 	/*
+	 * The zone whose midnight ends a day of `station`: its own, kept from
+	 * its last answer, or the device's until it has given one (sec
+	 * 2.6.5.3). `now_utc` is for a test to name.
+	 */
+	QTimeZone station_zone(const QString &station) const;
+	void keep_station_zone(const QString &station, const bbq_series &series);
+	QDate station_yesterday(const QString &station, qint64 now_utc = 0) const;
+
+	/*
 	 * Which pinned stations have something worth asking for, given what
 	 * the store already holds. queue_pinned builds its queue from this,
 	 * so asserting on it asserts the wiring rather than the arithmetic.

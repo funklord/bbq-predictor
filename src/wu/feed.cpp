@@ -187,10 +187,8 @@ double km_between(double from_latitude, double from_longitude,
  * disagreeing about what whole means -- a skip that declined a day the
  * complaint would then call short would be a hole nobody could fill.
  */
-qint64 day_short_by(qint64 newest_utc, const QDate &day) {
-	const qint64 ends =
-	        QDateTime(day.addDays(1), QTime(0, 0)).toSecsSinceEpoch();
-	return ends - newest_utc;
+qint64 day_short_by(qint64 newest_utc, const QDate &day, const QTimeZone &zone) {
+	return day.addDays(1).startOfDay(zone).toSecsSinceEpoch() - newest_utc;
 }
 
 /*
@@ -485,6 +483,7 @@ bbq_wu_feed::bbq_wu_feed(QObject *parent) : QObject(parent) {
 
 			if (!whose.isEmpty()) {
 				bbq_series measured = read_for(product, document);
+				keep_station_zone(whose, measured);
 				if (!measured.is_empty()) {
 					note_partial_store(
 					        int(measured.size()),
@@ -520,6 +519,7 @@ bbq_wu_feed::bbq_wu_feed(QObject *parent) : QObject(parent) {
 		 * on the next observed fetch, with an honest duration.
 		 */
 		if (was_observed) {
+			keep_station_zone(m_station_id, series);
 			check_day_is_whole(series);
 			note_partial_store(
 			        int(series.size()),
@@ -1290,7 +1290,7 @@ void bbq_wu_feed::dispatch_pinned() {
 	 * has ended is asked for once.
 	 */
 	const QString stamp = QStringLiteral("yyyyMMdd");
-	const QString yesterday = QDate::currentDate().addDays(-1).toString(stamp);
+	const QString yesterday = station_yesterday(m_pinned_in_flight).toString(stamp);
 	m_client->fetch_observed_pinned(m_pinned_in_flight, yesterday);
 }
 
@@ -1406,14 +1406,17 @@ void bbq_wu_feed::check_day_is_whole(const bbq_series &measured,
 	        now_utc > 0 ? now_utc : QDateTime::currentSecsSinceEpoch();
 
 	/*
-	 * Midnight of the day `now` falls in, in local time, rather than of
-	 * the day the clock says. The two are the same whenever the caller
-	 * asked the clock, and only differ for a test that named its own
-	 * moment.
+	 * Midnight of the day `now` falls in where the station is, which says
+	 * so in its reply. By the device's midnight a station seven hours west
+	 * of it, read in the morning, was one that had stopped in the night
+	 * (sec 2.6.5.3).
 	 */
-	const qint64 today_began =
-	        QDateTime(QDateTime::fromSecsSinceEpoch(now).date(), QTime(0, 0))
-	                .toSecsSinceEpoch();
+	const QTimeZone zone =
+	        measured.zone().isValid() ? measured.zone() : QTimeZone::systemTimeZone();
+	const qint64 today_began = QDateTime::fromSecsSinceEpoch(now, zone)
+	                                   .date()
+	                                   .startOfDay(zone)
+	                                   .toSecsSinceEpoch();
 	const qint64 newest_seen = measured.samples().back().start_utc;
 
 	if (!bbq_observed_day_has_ended(newest_seen, today_began)) {
@@ -1486,10 +1489,9 @@ void bbq_wu_feed::check_day_is_whole(const bbq_series &measured,
 	 * sample rather than from what was asked for -- so a reply is
 	 * checked against the day it holds even if two are outstanding.
 	 */
-	const QDate asked =
-	        QDateTime::fromSecsSinceEpoch(newest_seen).date();
+	const QDate asked = QDateTime::fromSecsSinceEpoch(newest_seen, zone).date();
 
-	const qint64 short_by = day_short_by(newest_seen, asked);
+	const qint64 short_by = day_short_by(newest_seen, asked, zone);
 
 	if (short_by <= backfill_short_s) {
 		return;
@@ -1514,8 +1516,28 @@ void bbq_wu_feed::check_day_is_whole(const bbq_series &measured,
 	                               .arg(bbq_describe_duration(short_by));
 }
 
+QTimeZone bbq_wu_feed::station_zone(const QString &station) const {
+	const QTimeZone kept(m_history.state_value(QStringLiteral("zone/") + station));
+	return kept.isValid() ? kept : QTimeZone::systemTimeZone();
+}
+
+void bbq_wu_feed::keep_station_zone(const QString &station, const bbq_series &series) {
+	const QString name = QStringLiteral("zone/") + station;
+	if (!m_history.is_open() || station.isEmpty() || !series.zone().isValid() ||
+	    m_history.state_value(name) == series.zone().id()) {
+		return;
+	}
+	m_history.set_state_value(name, series.zone().id());
+}
+
+QDate bbq_wu_feed::station_yesterday(const QString &station, qint64 now_utc) const {
+	const qint64 now = now_utc > 0 ? now_utc : QDateTime::currentSecsSinceEpoch();
+	return QDateTime::fromSecsSinceEpoch(now, station_zone(station)).date().addDays(-1);
+}
+
 QDate bbq_wu_feed::backfill_day_wanted(const QString &station) const {
-	const QDate day = QDate::currentDate().addDays(-1);
+	const QDate day = station_yesterday(station);
+	const QTimeZone zone = station_zone(station);
 
 	/*
 	 * Neither of these can be established, and declining on the
@@ -1526,9 +1548,8 @@ QDate bbq_wu_feed::backfill_day_wanted(const QString &station) const {
 		return day;
 	}
 
-	const qint64 begins = QDateTime(day, QTime(0, 0)).toSecsSinceEpoch();
-	const qint64 ends =
-	        QDateTime(day.addDays(1), QTime(0, 0)).toSecsSinceEpoch();
+	const qint64 begins = day.startOfDay(zone).toSecsSinceEpoch();
+	const qint64 ends = day.addDays(1).startOfDay(zone).toSecsSinceEpoch();
 	const qint64 newest = m_history.newest_observation(station, begins, ends);
 
 	/*
@@ -1539,7 +1560,7 @@ QDate bbq_wu_feed::backfill_day_wanted(const QString &station) const {
 		return day;
 	}
 
-	if (day_short_by(newest, day) <= backfill_short_s) {
+	if (day_short_by(newest, day, zone) <= backfill_short_s) {
 		return QDate();
 	}
 
