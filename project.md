@@ -3192,7 +3192,9 @@ recorded `~/src/qtty`'s, beside this tree, while the compiler read the
 submodule's, so moving the pin would have recompiled nothing. The last
 lines of `bbq-predictor.pro` are raidcfgd's fix for it and `make
 check-depends` its check, in `make check`: it failed on six headers
-before and passes after.
+before and passes after. Our own rule asked too little beside it: qtkit's
+files were none of its prerequisites, so its moved pin built nothing until
+2026-12-21.
 
 ## 5. Build
 

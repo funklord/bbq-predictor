@@ -122,6 +122,10 @@ DESTDIR ?=
 
 SOURCES = $(wildcard src/*.cpp src/*/*.cpp)
 HEADERS = $(wildcard src/*.h src/*/*.h)
+# What is compiled in from the submodules. Without them here a moved pin
+# built nothing, and said that there was nothing to do.
+VENDORED_CORE = $(wildcard monocypher/src/*.[ch] monocypher/src/optional/*.[ch])
+VENDORED = $(VENDORED_CORE) $(wildcard qtkit/qtkit.pri qtkit/src/* qtkit/include/qtkit/*)
 
 ifdef DEBUG
     QMAKE_CONFIG = CONFIG+=debug CONFIG-=release
@@ -439,7 +443,7 @@ $(QTTY_BUILD_DIR)/lib/libqtty.a: $(QTTY_BUILD_DIR)/Makefile FORCE
 #
 # The temporary lives in the same directory on purpose: rename cannot
 # cross filesystems, and /tmp frequently is one.
-$(BUILD_DIR)/$(TARGET): $(BUILD_DIR)/Makefile $(SOURCES) $(HEADERS) $(QTTY_LIB)
+$(BUILD_DIR)/$(TARGET): $(BUILD_DIR)/Makefile $(SOURCES) $(HEADERS) $(VENDORED) $(QTTY_LIB)
 	$(MAKE) -C $(BUILD_DIR)
 
 # Only for the default build directory, per the note above.
@@ -453,7 +457,7 @@ $(PUBLISH_BUILD_DIR)/Makefile: bbq-predictor-publish.pro core.pri $(PUBLISH_BUIL
 	cd $(PUBLISH_BUILD_DIR) && $(QMAKE) $(CURDIR)/bbq-predictor-publish.pro \
 	        $(QMAKE_ARGS) $(HANDED_QMAKE_ARGS)
 
-$(PUBLISH_BUILD_DIR)/$(PUBLISH_TARGET): $(PUBLISH_BUILD_DIR)/Makefile $(SOURCES) $(HEADERS)
+$(PUBLISH_BUILD_DIR)/$(PUBLISH_TARGET): $(PUBLISH_BUILD_DIR)/Makefile $(SOURCES) $(HEADERS) $(VENDORED_CORE)
 	$(MAKE) -C $(PUBLISH_BUILD_DIR)
 
 ifeq ($(BUILD_DIR),build)

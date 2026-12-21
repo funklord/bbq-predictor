@@ -20,6 +20,8 @@
 #include "cli/options.h"
 #include "qtkit/qtkit_back_key.h"
 #include "qtkit/qtkit_finger.h"
+#include "qtkit/qtkit_font.h"
+#include "qtkit/qtkit_list.h"
 #include "qtkit/qtkit_plain.h"
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_surface_guard.h"
@@ -608,6 +610,9 @@ int main(int argc, char *argv[]) {
 		qtkit_style::install(shown);
 		/* The lists in the dialogs; the controls ask by name (sec 10.8). */
 		qtkit_scroll_lists_by_finger(shown);
+		/* TDE's own font: Qt's guess there is a size larger than every
+		 * program beside it, and the graph's labels are sized from it. */
+		qtkit_follow_desktop_font();
 	}
 
 	/*
@@ -1155,6 +1160,7 @@ int main(int argc, char *argv[]) {
 	/* Places and stations are named by whoever answers, and a label or a
 	 * tooltip shows a name as it is, never as styled text. */
 	qtkit_show_words_as_written(*qApp);
+	qtkit_copy_from_lists(*qApp);
 
 	/*
 	 * A tray applet must not exit when its window is closed -- closing
