@@ -23,6 +23,8 @@
 #include "qtkit/qtkit_font.h"
 #include "qtkit/qtkit_list.h"
 #include "qtkit/qtkit_plain.h"
+#include "qtkit/qtkit_single_instance.h"
+#include "qtkit/qtkit_stop_signals.h"
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_surface_guard.h"
 #include "ui/accessibility.h"
@@ -80,6 +82,7 @@ void print_usage(QTextStream &out) {
 	out << "\n";
 	out << "  --version      print the version and exit\n";
 	out << "  --help         print this and exit\n";
+	out << "  --in-tray      start in the tray with no window, as a login does\n";
 	out << "  --tui          the same window in this terminal; the graph is a\n";
 	out << "                 picture where the terminal shows them and drawn\n";
 	out << "                 in characters elsewhere. --tui text or pixels\n";
@@ -252,6 +255,9 @@ bool wants_headless(int argc, char *argv[]) {
 
 	return false;
 }
+
+/* How long a login may take to bring its panel up (sec 4.6). */
+const int tray_wait_s = 60;
 
 /*
  * THE BANDS THAT CARRY A SCORE (project.md sec 16.96).
@@ -1146,6 +1152,27 @@ int main(int argc, char *argv[]) {
 	}
 
 	/*
+	 * ONE APPLET TO A DESKTOP (sec 4.5). Two were two icons in the panel,
+	 * fetching each on its own. Only a launch that says nothing of itself:
+	 * one with a station, a shot or a view named is a second window on
+	 * purpose, and the terminal's is another place to look from.
+	 */
+	const bool in_tray = arguments.contains(QStringLiteral("--in-tray"));
+	std::unique_ptr<qtkit_single_instance> one;
+	if (!in_terminal && arguments.size() == (in_tray ? 2 : 1)) {
+		one = std::make_unique<qtkit_single_instance>(QStringLiteral("bbq-predictor"));
+		/* At a login nobody asked for a window, of either copy. */
+		if (one->claim({}, !in_tray) == qtkit_single_instance::outcome::another) {
+			if (!in_tray && !one->handed_over()) {
+				QTextStream error(stderr);
+				error << "bbq-predictor: it runs already, and does not answer.\n";
+				return 1;
+			}
+			return 0;
+		}
+	}
+
+	/*
 	 * Before any widget exists, so no accessible interface is cached
 	 * from Qt's own factory first (sec 10.7) -- and only where widgets
 	 * will exist at all, since a headless run installs a factory for
@@ -1161,6 +1188,12 @@ int main(int argc, char *argv[]) {
 	 * tooltip shows a name as it is, never as styled text. */
 	qtkit_show_words_as_written(*qApp);
 	qtkit_copy_from_lists(*qApp);
+
+	/* A logout or a kill ends it as Quit does, with the archive closed.
+	 * qtty has the terminal's own to put back. */
+	if (!in_terminal) {
+		qtkit_on_stop_signals();
+	}
 
 	/*
 	 * A tray applet must not exit when its window is closed -- closing
@@ -1204,10 +1237,20 @@ int main(int argc, char *argv[]) {
 #ifdef Q_OS_ANDROID
 	new qtkit_back_key(*qApp);
 #endif
-	bbq_tray_icon tray;
-
-	QObject::connect(&tray, &bbq_tray_icon::toggle_requested,
-	                 &window, &bbq_main_window::toggle_visibility);
+	/*
+	 * Made again where a tray comes after the program (sec 4.6): which kind
+	 * of tray it is for, Qt settles as the icon is made.
+	 */
+	std::unique_ptr<bbq_tray_icon> tray;
+	const auto make_tray = [&tray, &window]() {
+		tray = std::make_unique<bbq_tray_icon>();
+		QObject::connect(tray.get(), &bbq_tray_icon::toggle_requested,
+		                 &window, &bbq_main_window::toggle_visibility);
+	};
+	make_tray();
+	if (one) {
+		one->on_asked([&window](const QStringList &) { qtkit_bring_forward(&window); });
+	}
 
 	/*
 	 * The tray follows the data. Updated on a failure as well as a
@@ -1216,7 +1259,7 @@ int main(int argc, char *argv[]) {
 	 * lands.
 	 */
 	const auto refresh_tray = [&tray, &window]() {
-		tray.show_state(window.feed()->composite(), window.verdict());
+		tray->show_state(window.feed()->composite(), window.verdict());
 	};
 
 	QObject::connect(window.feed(), &bbq_wu_feed::updated, &window, refresh_tray);
@@ -1228,6 +1271,15 @@ int main(int argc, char *argv[]) {
 	 * no tray and no window there would be no way back to the program at
 	 * all, so the window is shown in that case instead of hidden.
 	 */
+	const auto without_a_tray = [&window]() {
+		QTextStream error(stderr);
+		error << "bbq-predictor: no system tray on this session.\n";
+		error << "bbq-predictor:   On GNOME this needs a StatusNotifierItem\n";
+		error << "bbq-predictor:   shell extension. Running as a plain window.\n";
+		QApplication::setQuitOnLastWindowClosed(true);
+		window.show();
+	};
+	QTimer tray_wait;
 	if (in_terminal) {
 		/* qtty shows it, as the whole terminal, and there is no tray. */
 #ifdef BBQ_TUI
@@ -1240,15 +1292,39 @@ int main(int argc, char *argv[]) {
 		/* Where the keys go first: the graph's are the ones worth having. */
 		window.graph()->setFocus();
 #endif
+	} else if (in_tray) {
+		/*
+		 * STARTED BY THE LOGIN (sec 4.6), which is before the panel as
+		 * often as after it. The tray is waited for, and where none comes
+		 * a window is the one way to the program.
+		 */
+		QApplication::setQuitOnLastWindowClosed(false);
+		tray->show();
+		QObject::connect(&tray_wait, &QTimer::timeout, &window,
+		                 [&tray_wait, &tray, &window, make_tray, refresh_tray, without_a_tray,
+		                  left = tray_wait_s]() mutable {
+			if (bbq_tray_icon::is_available()) {
+				tray_wait.stop();
+				make_tray();
+				refresh_tray();
+				tray->show();
+				qInfo("bbq-predictor: the tray is there, %d s after the program",
+				      tray_wait_s - left + 1);
+			} else if (--left <= 0) {
+				tray_wait.stop();
+				if (!window.isVisible()) {
+					without_a_tray();
+				}
+			}
+		});
+		if (!bbq_tray_icon::is_available()) {
+			tray_wait.start(1000);
+		}
 	} else if (bbq_tray_icon::is_available()) {
-		tray.show();
+		tray->show();
 		window.show();
 	} else {
-		QTextStream error(stderr);
-		error << "bbq-predictor: no system tray on this session.\n";
-		error << "bbq-predictor:   On GNOME this needs a StatusNotifierItem\n";
-		error << "bbq-predictor:   shell extension. Running as a plain window.\n";
-		window.show();
+		without_a_tray();
 	}
 
 	/*
@@ -1451,7 +1527,7 @@ int main(int argc, char *argv[]) {
 						       QStringLiteral(".") + where.suffix();
 					}
 
-					const QPixmap glyph = tray.icon().pixmap(size, size);
+					const QPixmap glyph = tray->icon().pixmap(size, size);
 					if (glyph.save(path)) {
 						report << "shot: wrote " << path << "\n";
 					}

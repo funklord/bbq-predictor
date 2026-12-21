@@ -3196,6 +3196,45 @@ before and passes after. Our own rule asked too little beside it: qtkit's
 files were none of its prerequisites, so its moved pin built nothing until
 2026-12-21.
 
+### 4.5 One applet to a desktop
+
+Started twice, it was two icons in the panel, each fetching for itself.
+qtkit's `qtkit_single_instance` holds a name for this user on this display,
+and a later launch brings the first one's window up and ends.
+
+**Only a launch with no options**, or `--in-tray` alone, takes part. One
+that names a station, a view or a shot is a second window on purpose or a
+diagnostic, and `--tui` is another place to look from. Nothing is lost by
+two: the archive has its own locking (sec 12). So it is not a lock, and a
+name that cannot be claimed is no reason not to start.
+
+### 4.6 Started by the login {#login-start}
+
+Status:  settled 2026-12-21
+Decides: login-start
+
+*Start at login* is in the tray's menu, off until chosen, and starts
+`bbq-predictor --in-tray`: the icon and no window. The choice is the file
+in `~/.config/autostart` and has no copy in our settings, since the
+desktop's own dialog changes that file; the menu reads it as it opens.
+
+**The panel may come after the program.** Which kind of tray it is for, Qt
+settles as a `QSystemTrayIcon` is made, and one made before the panel's
+D-Bus name existed never registered there, though `isSystemTrayAvailable()`
+had turned true. So the tray is asked for each second and the icon made
+again when it is there. After a minute without one the window opens, as
+nothing else would lead to the program, and closing it quits (sec 4.1).
+Seen 2026-12-21 under Xvfb with a bus of its own: a watcher 4 s late was
+registered with, one there before was too, and with none the window came
+after 60 s.
+
+### 4.7 Told to stop
+
+A logout, `kill` and Ctrl-C ended it where it stood. They quit through the
+event loop now (`qtkit_on_stop_signals`), so the archive is closed; a second
+one ends it as before. Not in a terminal, where qtty has the terminal to
+put back.
+
 ## 5. Build
 
 - `make` builds the app. It does not build tests.
@@ -5407,6 +5446,9 @@ metered, and puts up a notice whose tap opens Android's installer.
   its own.** The siblings wait six hours in a thread; nobody keeps a weather
   app open that long. Like the fetch's, the job is gone after a restart of
   the phone until the widget or the person starts the app (sec 17.10).
+  Where the server did not answer it is asked again after 15 minutes: Android
+  16 cuts the network of an app that has left the screen, and one opened for
+  less than a minute failed its first look (beerssh, 2026-12-21).
 - **What is offered is believed only where it is signed** by the publishing
   key, whose public half the app carries (`android-update/publish.pub`).
   Then the APK fetched is read, and deleted unless it is this package, the

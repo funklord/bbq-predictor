@@ -1,6 +1,7 @@
 #include "ui/tray_icon.h"
 
 #include "model/units.h"
+#include "qtkit/qtkit_login_start.h"
 
 #include <QAction>
 #include <QApplication>
@@ -36,6 +37,31 @@ bbq_tray_icon::bbq_tray_icon(QObject *parent)
 	QAction *show_action = m_menu->addAction(tr("Show / hide"));
 	connect(show_action, &QAction::triggered,
 	        this, &bbq_tray_icon::toggle_requested);
+
+	/*
+	 * Read as the menu opens and kept nowhere else: the desktop's own
+	 * dialog changes the same file (sec 4.6).
+	 */
+	const QString id = QStringLiteral("se.vibes.bbq-predictor");
+	QAction *login_action = m_menu->addAction(tr("Start at login"));
+	login_action->setCheckable(true);
+	login_action->setChecked(qtkit_starts_with_login(id));
+	connect(m_menu, &QMenu::aboutToShow, login_action, [login_action, id]() {
+		login_action->setChecked(qtkit_starts_with_login(id));
+	});
+	connect(login_action, &QAction::triggered, this, [this, login_action, id](bool on) {
+		qtkit_login_entry entry;
+		entry.id = id;
+		entry.name = QStringLiteral("bbq-predictor");
+		entry.comment = tr("High-resolution temperature and rain graphs in the tray");
+		entry.icon = id;
+		entry.arguments = QStringList{QStringLiteral("--in-tray")};
+		QString why;
+		if (!qtkit_start_with_login(entry, on, &why)) {
+			showMessage(tr("Start at login"), why, QSystemTrayIcon::Warning);
+		}
+		login_action->setChecked(qtkit_starts_with_login(id));
+	});
 
 	m_menu->addSeparator();
 

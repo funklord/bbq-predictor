@@ -73,7 +73,8 @@ applets that come with GNOME and KDE:
   rather than a mediocre one invented to fill the space. What makes a
   good afternoon is yours to say, under **Grilling...**.
 - **Where you look anyway.** The tray icon is the current temperature
-  and turns red when the data behind it is stale; on a phone the
+  and turns red when the data behind it is stale, and its menu has
+  **Start at login**; on a phone the
   widget draws the graph and says how old the picture is. The window
   takes a desktop or a phone shape, chosen by the device and
   overridable, and **Graph only** puts away everything but the graph.

@@ -41,6 +41,8 @@ that record cannot be borrowed from anybody else.
 With no options it runs as a tray applet where a system tray exists, and
 as a plain window where none does. Closing the window puts the applet
 away when there is a tray to put it in, and quits when there is not.
+Started again with no options it brings up the window of the copy that is
+running.
 .PP
 .I Graph only
 hides everything but the graph, and is remembered. Moving the pointer over
@@ -58,6 +60,12 @@ Print the version and exit.
 .TP
 .B \-\-help
 Print a usage summary and exit.
+.TP
+.B \-\-in\-tray
+Start in the tray and open no window, as
+.I Start at login
+in the tray's menu has it done at each login. Where no tray has come after
+a minute the window opens after all.
 .TP
 .BR \-\-tui " [" text | pixels ]
 Run in this terminal instead of on the desktop: the same window, with

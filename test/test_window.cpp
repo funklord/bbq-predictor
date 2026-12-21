@@ -22,6 +22,9 @@
 #include <QStyleHints>
 #include <QTemporaryDir>
 #include <QSignalSpy>
+#include <QAction>
+#include <QMenu>
+#include <QScopeGuard>
 #include <QTest>
 #include <QWheelEvent>
 #include <QWindow>
@@ -129,6 +132,7 @@ private slots:
 	void a_wrapping_row_asks_its_height_at_its_own_preferred_width();
 	void an_unscored_lead_does_not_claim_the_archive_is_empty();
 	void the_tray_says_how_old_its_reading_is();
+	void the_tray_menu_starts_it_at_the_login();
 	void the_tray_reads_the_owner_of_now_not_the_finest_band();
 	void the_tray_says_nought_not_minus_nought();
 	void every_labelled_control_is_named_by_its_label();
@@ -1255,6 +1259,54 @@ void test_window::an_unscored_lead_does_not_claim_the_archive_is_empty() {
 	QVERIFY2(elsewhere.contains(QStringLiteral("1h")),
 	         qPrintable(QStringLiteral("the line does not name the lead it "
 	                                   "has nothing for: %1").arg(elsewhere)));
+}
+
+/*
+ * The desktop's file is the choice and its only copy (sec 4.6): written with
+ * no window asked for, and read again each time the menu opens.
+ */
+void test_window::the_tray_menu_starts_it_at_the_login() {
+	QTemporaryDir home;
+	QVERIFY(home.isValid());
+	const QByteArray before = qgetenv("XDG_CONFIG_HOME");
+	qputenv("XDG_CONFIG_HOME", home.path().toLocal8Bit());
+	const auto put_back = qScopeGuard([before]() {
+		if (before.isEmpty()) {
+			qunsetenv("XDG_CONFIG_HOME");
+		} else {
+			qputenv("XDG_CONFIG_HOME", before);
+		}
+	});
+	const QString path = home.path() + QStringLiteral("/autostart/se.vibes.bbq-predictor.desktop");
+
+	bbq_tray_icon tray;
+	QAction *login = nullptr;
+	for (QAction *action : tray.contextMenu()->actions()) {
+		if (action->isCheckable()) {
+			login = action;
+		}
+	}
+	QVERIFY(login != nullptr);
+	QVERIFY(!login->isChecked());
+	QVERIFY2(!QFile::exists(path), "nobody has chosen, and it was written");
+
+	login->trigger();
+	QVERIFY(login->isChecked());
+	QFile file(path);
+	QVERIFY(file.open(QIODevice::ReadWrite | QIODevice::Text));
+	const QByteArray text = file.readAll();
+	QVERIFY2(text.contains(" --in-tray\n"), text.constData());
+
+	/* Off in the desktop's own dialog, with this menu made already. */
+	file.write("Hidden=true\n");
+	file.close();
+	emit tray.contextMenu()->aboutToShow();
+	QVERIFY(!login->isChecked());
+
+	login->trigger();
+	QVERIFY(login->isChecked());
+	login->trigger();
+	QVERIFY(!QFile::exists(path));
 }
 
 void test_window::the_tray_says_how_old_its_reading_is() {

@@ -76,6 +76,12 @@ public final class Updater extends ContentProvider {
 	private static final int JOB_ID = 2;
 	private static final long FIRST_MS = 60L * 1000;
 	private static final long EVERY_MS = 6L * 60 * 60 * 1000;
+	/*
+	 * Where latest.txt could not be fetched. Android 16 cuts the network of
+	 * an app that has left the screen, so one opened for less than a minute
+	 * failed its first look (beerssh, 2026-12-21).
+	 */
+	private static final long AGAIN_MS = 15L * 60 * 1000;
 	private static final int MOST_OFFER = 4096;
 
 	private static volatile Updater here;
@@ -83,7 +89,7 @@ public final class Updater extends ContentProvider {
 	private volatile Activity shown;   /* in sight, or none */
 	private volatile String ready;     /* the version waiting to be installed */
 	private boolean asked;
-	private volatile boolean looked;   /* since the process started */
+	private volatile boolean answered; /* by the server, since the process started */
 	private String url;
 	private String key;
 
@@ -105,18 +111,19 @@ public final class Updater extends ContentProvider {
 		}
 		schedule(context);
 
-		final long due = SystemClock.elapsedRealtime() + FIRST_MS;
+		final long started = SystemClock.elapsedRealtime();
 		final Thread first = new Thread(() -> {
+			long due = started + FIRST_MS;
 			try {
-				for (long left; (left = due - SystemClock.elapsedRealtime()) > 0;) {
-					Thread.sleep(left);
-				}
+				do {
+					for (long left; (left = due - SystemClock.elapsedRealtime()) > 0;) {
+						Thread.sleep(left);
+					}
+					due = SystemClock.elapsedRealtime() + AGAIN_MS;
+					/* Android runs a job at once the first time it is asked for. */
+				} while (!answered && !look());
 			} catch (InterruptedException stopped) {
 				return;
-			}
-			/* Android runs a job at once the first time it is asked for. */
-			if (!looked) {
-				look();
 			}
 		}, "update");
 		first.setDaemon(true);
@@ -148,6 +155,7 @@ public final class Updater extends ContentProvider {
 		        new JobInfo.Builder(JOB_ID, new ComponentName(context, Job.class))
 		                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
 		                .setPeriodic(EVERY_MS)
+		                .setBackoffCriteria(AGAIN_MS, JobInfo.BACKOFF_POLICY_LINEAR)
 		                .build());
 		Log.i(TAG, made == JobScheduler.RESULT_SUCCESS
 		                   ? "updates are looked for every six hours"
@@ -162,36 +170,44 @@ public final class Updater extends ContentProvider {
 				return false;
 			}
 			new Thread(() -> {
-				updater.look();
-				jobFinished(parameters, false);
+				jobFinished(parameters, !updater.look());
 			}, "update job").start();
 			return true;
 		}
 
 		@Override
 		public boolean onStopJob(JobParameters parameters) {
-			Log.i(TAG, "the job looking for an update was stopped by the system; the next is in six hours");
-			return false;
+			Log.i(TAG, "the job looking for an update was stopped by the system; it is asked for again in 15 minutes");
+			return true;
 		}
 	}
 
 	/* One at a time: the first look and the job may come together, and
-	 * both write the one file. */
-	private synchronized void look() {
-		looked = true;
+	 * both write the one file. False where the server did not answer, to be
+	 * asked again sooner; what else goes wrong would only do so again. */
+	private synchronized boolean look() {
+		final byte[] said;
 		try {
-			check(getContext());
+			said = fetch(new URL(url + "latest.txt"));
+		} catch (IOException | RuntimeException why) {
+			Log.i(TAG, "no answer from " + url + ": " + why + "; asked again in 15 minutes");
+			return false;
+		}
+		answered = true;
+		try {
+			check(getContext(), said);
 		} catch (IOException | GeneralSecurityException | PackageManager.NameNotFoundException
 		         | RuntimeException why) {
 			Log.i(TAG, "no update from " + url + ": " + why);
 		}
+		return true;
 	}
 
 	@SuppressWarnings("deprecation") /* signingInfo is empty for a file on Android 9 to 12 */
-	private void check(Context context)
+	private void check(Context context, byte[] said)
 	        throws IOException, GeneralSecurityException, PackageManager.NameNotFoundException {
 		final UpdateOffer offered =
-		        UpdateOffer.read(fetch(new URL(url + "latest.txt")), key, context.getPackageName());
+		        UpdateOffer.read(said, key, context.getPackageName());
 		final PackageInfo own = context.getPackageManager().getPackageInfo(
 		        context.getPackageName(), PackageManager.GET_SIGNATURES);
 		final File folder = folder(context);

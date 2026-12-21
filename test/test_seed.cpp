@@ -6,6 +6,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <signal.h>
+
 /*
  * --seed-verification writes invented statistics, and it must never
  * write them into the real archive (project.md sec 12.15).
@@ -34,6 +36,7 @@ private slots:
 	void discovery_refuses_an_archive_it_cannot_open();
 	void the_version_names_the_copyright_holder();
 	void the_usage_points_at_the_manual_page();
+	void a_second_launch_hands_over_and_a_signal_ends_the_first();
 
 private:
 	QString m_binary;
@@ -373,6 +376,58 @@ void test_seed::every_scored_band_reaches_the_report() {
 		                .arg(missing.join(QStringLiteral(", ")),
 		                     extra.join(QStringLiteral(", ")))));
 	}
+}
+
+/*
+ * One applet to a desktop, and told to stop it ends as Quit has it (sec
+ * 4.5, 4.7). Both lie in main(), and each fails quietly: a second icon in
+ * the panel, and an archive that nobody closed.
+ */
+void test_seed::a_second_launch_hands_over_and_a_signal_ends_the_first() {
+	QTemporaryDir home;
+	QVERIFY(home.isValid());
+	QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+	for (const char *name : {"XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"}) {
+		environment.insert(QString::fromLatin1(name), home.path());
+	}
+	environment.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("offscreen"));
+	environment.insert(QStringLiteral("QT_LOGGING_RULES"), QStringLiteral("qtkit.*.info=true"));
+	/* A display of its own, or it finds the copy of whoever runs this. */
+	environment.remove(QStringLiteral("WAYLAND_DISPLAY"));
+	environment.insert(QStringLiteral("DISPLAY"),
+	                   QStringLiteral(":test-%1").arg(QCoreApplication::applicationPid()));
+
+	const auto start = [&](QProcess &process, const QStringList &arguments) {
+		process.setProcessChannelMode(QProcess::MergedChannels);
+		process.setProcessEnvironment(environment);
+		process.start(m_binary, arguments);
+		return process.waitForStarted(30000);
+	};
+
+	QProcess first;
+	QVERIFY(start(first, {}));
+	/* Its window is up once it has said that there is no tray. */
+	QByteArray said;
+	QTRY_VERIFY_WITH_TIMEOUT((said += first.readAll()).contains("no system tray"), 30000);
+
+	QProcess second;
+	QVERIFY(start(second, {}));
+	QVERIFY2(second.waitForFinished(30000), "the second launch went on beside the first");
+	QCOMPARE(second.exitCode(), 0);
+	QVERIFY(second.readAll().contains("was asked"));
+
+	/* A login asks for no window, and one with a station means itself. */
+	QProcess login;
+	QVERIFY(start(login, {QStringLiteral("--in-tray")}));
+	QVERIFY(login.waitForFinished(30000));
+	QCOMPARE(login.exitCode(), 0);
+	QVERIFY(!login.readAll().contains("was asked"));
+
+	QCOMPARE(first.state(), QProcess::Running);
+	::kill(pid_t(first.processId()), SIGTERM);
+	QVERIFY(first.waitForFinished(30000));
+	QCOMPARE(first.exitStatus(), QProcess::NormalExit);
+	QCOMPARE(first.exitCode(), 0);
 }
 
 QTEST_GUILESS_MAIN(test_seed)
