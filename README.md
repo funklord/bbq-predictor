@@ -234,9 +234,9 @@ lines of dots, the rain as bars, the grilling hours as an orange rule and
 the controls in text below](doc/screenshot/terminal.svg)
 
 Left and Right step the readout through the samples, `+` and `-` zoom,
-Home goes back to now, Tab reaches the controls, Escape asks whether to exit and Ctrl-C quits. F11
-shows the graph alone and Esc has the controls back. The same keys work
-in the window.
+Home goes back to now, Tab reaches the controls, Ctrl-C quits and Escape
+asks whether to. F11 shows the graph alone and Esc has the controls back.
+The same keys work in the window.
 
 ## Looking at it
 

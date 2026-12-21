@@ -1,3 +1,16 @@
+bbq-predictor (0.83) unstable; urgency=medium
+
+  * "Start at login" in the tray's menu: the icon, and no window.
+  * Started twice, it brings its window up in place of a second icon.
+  * On TDE the text is in the desktop's own font and size.
+  * On a phone the text is as large as Android's font size says, in the
+    graph too, and the keyboard's Enter searches in "Find...".
+  * Ctrl+C and a Copy menu in the lists of the dialogs.
+  * A logout or a kill ends it as Quit does.
+  * In a terminal, Escape asks whether to exit.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Mon, 21 Dec 2026 17:07:04 +0100
+
 bbq-predictor (0.82-003) unstable; urgency=medium
 
   * Days missing from a station's history are fetched, one every ten
