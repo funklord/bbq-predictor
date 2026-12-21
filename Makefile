@@ -194,6 +194,12 @@ ANDROID_UPDATE_ADDRESS ?= http://vibes.se/$(TARGET)/update/
 ANDROID_PUBLISH_KEY ?= $(ANDROID_KEYS)/$(TARGET)-publish.pem
 ANDROID_PUBLISH_PUBLIC ?= android-update/publish.pub
 ANDROID_PACKAGE_SOURCE = $(ANDROID_BUILD_DIR)/package-source
+ANDROID_UPDATE_APK = build-android-$(ANDROID_ABI)-update/$(TARGET)-$(VERSION)-$(ANDROID_ABI).apk
+# The debug key's signed word that the release key follows it. Where there is
+# one every update carries it, or a phone that began with the debug key takes
+# the update for another app's and deletes it.
+ANDROID_LINEAGE = $(wildcard $(ANDROID_KEYS)/$(TARGET).lineage)
+ANDROID_CARRY_KEY ?= $(HOME)/.claude/tool/android-carry-key
 
 # Where a build lands, and why a custom BUILD_DIR must not land here.
 #
@@ -652,11 +658,12 @@ android: android-fresh $(if $(ANDROID_UPDATE_URL),android-update-source) $(ANDRO
 # ANDROID_UPDATE_OUT. Putting it on the server is a step of its own.
 android-update:
 	$(MAKE) --no-print-directory android ANDROID_UPDATE_URL=$(ANDROID_UPDATE_ADDRESS)
+	$(if $(ANDROID_LINEAGE),$(ANDROID_CARRY_KEY) $(TARGET) $(ANDROID_UPDATE_APK))
 	$(MAKE) --no-print-directory android-update-sign
 
 android-update-sign:
 	python3 tool/update_out.py \
-	        build-android-$(ANDROID_ABI)-update/$(TARGET)-$(VERSION)-$(ANDROID_ABI).apk \
+	        $(ANDROID_UPDATE_APK) \
 	        $(ANDROID_TOOLS)/aapt2 $(ANDROID_UPDATE_OUT) $(ANDROID_PUBLISH_KEY) $(ANDROID_PUBLISH_PUBLIC)
 
 # Each once, and neither replaces a key that is there. The release key signs

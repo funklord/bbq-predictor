@@ -5465,8 +5465,11 @@ metered, and puts up a notice whose tap opens Android's installer.
   the network, never has it. With the release key there, every
   build is signed with it and is a release one; `tool/update_out.py` refuses
   an app that can be debugged, which Android lets go back to an older
-  version. Every APK until now was such a one under this account's debug
-  key, so the first of these needs one uninstall.
+  version. Every APK before 0.82-003 was such a one under this account's
+  debug key. The updates carry that key's signed word for the new one
+  (`~/.android-keys/bbq-predictor.lineage`, by `android-carry-key`), so they
+  install over it with its data, and each has to: Android names the oldest
+  certificate to the updater, which would delete one without.
 - **The Play bundle is signed with the same key**, so that Play's copy
   installs over this one. `make android-aab` used qmake's own target, which
   took neither the keystore it had asked for nor `legacyPackaging`, without
@@ -5484,9 +5487,13 @@ first install date and the notice gone.
 
 0.82-003 for arm64-v8a was the first offered, 2026-12-21, by
 `make android-update ANDROID_ABI=arm64-v8a` and then `android-publish
-bbq-predictor build-android-update android-update/publish.pub`. The same
-version for x86_64, on that emulator, read the offer and believed it; over a
-copy with the debug key Android refused it. No phone has had it yet.
+bbq-predictor build-android-update android-update/publish.pub`. The same day
+0.82-004 for x86_64, on that emulator and with the real keys, found 0.83 by
+itself, and after its notice and Update was 0.83 with its station kept.
+So was 0.81 with the debug key, by way of 0.82-004. **The installer is
+opened afresh each time**: left at "App installed" by somebody who pressed
+neither Done nor Open, it came back with that at the next update's notice,
+and nothing was installed.
 
 ### 11.21 The phone's font size {#text-size}
 

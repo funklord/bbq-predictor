@@ -393,10 +393,14 @@ public final class Updater extends ContentProvider {
 		final NotificationManager notices = context.getSystemService(NotificationManager.class);
 		notices.createNotificationChannel(new NotificationChannel(
 		        CHANNEL, tr("Updates"), NotificationManager.IMPORTANCE_DEFAULT));
+		/* The installer afresh: left at its "App installed" by somebody who
+		 * pressed neither Done nor Open, it came back with that for the next
+		 * update, and installed nothing. */
 		final Intent install =
 		        new Intent(Intent.ACTION_VIEW)
 		                .setDataAndType(Uri.parse("content://se.vibes.bbq_predictor.update/" + APK), APK_TYPE)
-		                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+		                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK
+		                          | Intent.FLAG_ACTIVITY_CLEAR_TASK);
 		/* Kept after a tap: an installer closed by mistake would leave
 		 * nothing to tap for six hours. */
 		notices.notify(NOTICE, new Notification.Builder(context, CHANNEL)
