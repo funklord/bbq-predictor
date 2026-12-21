@@ -1495,6 +1495,13 @@ void test_window::every_labelled_control_is_named_by_its_label() {
 		}
 	}
 	QCOMPARE(buddies, 6);
+
+	/* The slider is not its label's sibling, so Qt alone leaves it nameless. */
+	for (QSlider *slider : window.findChildren<QSlider *>()) {
+		QAccessibleInterface *spoken = QAccessible::queryAccessibleInterface(slider);
+		QVERIFY(spoken != nullptr);
+		QCOMPARE(spoken->text(QAccessible::Name), QStringLiteral("Steady scale"));
+	}
 }
 
 /*

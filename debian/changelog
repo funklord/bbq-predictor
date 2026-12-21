@@ -1,3 +1,13 @@
+bbq-predictor (0.84-002) unstable; urgency=medium
+
+  * The server keeps the age of the readings it did not fetch in a round;
+    applets said "Never updated" over a live graph.
+  * The same line is right after changing to a station without radar.
+  * A screen reader says what the steadiness slider is.
+  * The publisher ends at once when nothing is due.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Mon, 21 Dec 2026 21:45:41 +0100
+
 bbq-predictor (0.84-001) unstable; urgency=medium
 
   * The server publishes a past month again when a day in it was fetched

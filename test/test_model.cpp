@@ -27,6 +27,7 @@ private slots:
 	void measured_beats_forecast();
 	void an_absent_band_is_named();
 	void a_band_never_fetched_poisons_the_freshness();
+	void an_emptied_band_does_not_say_never_updated();
 	void rain_outweighs_warmth();
 	void a_short_window_is_not_offered();
 	void range_agrees_with_the_scan_it_replaced();
@@ -184,6 +185,20 @@ void test_model::a_band_never_fetched_poisons_the_freshness() {
 	stale.set_fetched_utc(0);
 	composite.set_series(std::move(stale));
 
+	QCOMPARE(composite.oldest_fetch_utc(), qint64(0));
+}
+
+void test_model::an_emptied_band_does_not_say_never_updated() {
+	/* What a station change leaves where the next place has no radar. */
+	bbq_composite composite;
+	bbq_series hourly = band_of(bbq_band::hourly, 0, 3600, 3, 15.0);
+	hourly.set_fetched_utc(1700000000);
+	composite.set_series(std::move(hourly));
+	composite.set_series(bbq_series(bbq_band::nowcast_fine, QString()));
+	QCOMPARE(composite.oldest_fetch_utc(), qint64(1700000000));
+
+	/* And with nothing held at all, never is the truth. */
+	composite.set_series(bbq_series(bbq_band::hourly, QString()));
 	QCOMPARE(composite.oldest_fetch_utc(), qint64(0));
 }
 

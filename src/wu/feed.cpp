@@ -2417,6 +2417,14 @@ void bbq_wu_feed::load_schedule() {
 
 	m_succeeded = succeeded;
 
+	/*
+	 * A round that mends an old day while today's readings are not due
+	 * loads them from the archive, and their age is that of the last
+	 * round that fetched them. As nought it was published, and every
+	 * applet said "Never updated" until the next round.
+	 */
+	m_observed_fetched_utc = succeeded.value(QStringLiteral("observed"), 0);
+
 	/* Not a success but an attempt, as the backfill's interval is (sec 12.13). */
 	m_backfill_attempted = succeeded.value(QStringLiteral("backfill"), 0);
 	m_fill_attempted = succeeded.value(QStringLiteral("fill"), 0);

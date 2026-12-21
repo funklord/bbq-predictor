@@ -218,6 +218,16 @@ qint64 bbq_composite::oldest_fetch_utc() const {
 		const qint64 fetched = series.fetched_utc();
 
 		/*
+		 * Nothing of an empty band is on the screen to be old, and the
+		 * needed ones are named by missing_bands(). A station change empties
+		 * every band; one the next place has no source for, radar say,
+		 * stayed so and the line said "Never updated" from then on.
+		 */
+		if (series.is_empty()) {
+			continue;
+		}
+
+		/*
 		 * Never fetched poisons the answer rather than being skipped.
 		 * "One of these bands has never loaded" is not a freshness a
 		 * display should round up to the others'.

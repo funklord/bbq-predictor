@@ -568,6 +568,14 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 	const auto label_for = [this](const QString &text, QWidget *control) {
 		QLabel *label = new QLabel(text, this);
 		label->setBuddy(control);
+		/*
+		 * Qt looks for the label among the control's own siblings, and the
+		 * slider shares a box with its "Default" button. A drop-down's name
+		 * is its value, so only the others take the label's words.
+		 */
+		if (qobject_cast<QComboBox *>(control) == nullptr) {
+			control->setAccessibleName(QString(text).remove(QLatin1Char(':')));
+		}
 #ifdef Q_OS_ANDROID
 		if (QComboBox *box = qobject_cast<QComboBox *>(control)) {
 			bbq_describe_by_label(box, text);

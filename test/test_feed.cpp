@@ -1468,6 +1468,22 @@ void test_feed::a_scheduled_round_asks_only_for_what_is_due() {
 		/* The backfill's six hours held across the process, too. */
 		QCOMPARE(second.m_backfill_attempted, backfill_asked);
 
+		/*
+		 * Readings loaded without being fetched, as a mended day has them,
+		 * are as old as their last fetch and not never fetched.
+		 */
+		bbq_sample held;
+		held.start_utc = now - 3600;
+		held.duration_s = 300;
+		held.temperature = 4.5;
+		bbq_series archived(bbq_band::observed, QStringLiteral("wunderground"));
+		archived.set_samples({held});
+		QCOMPARE(second.m_history.record_observations(QStringLiteral("ITEST1"), archived), 1);
+		second.load_observations();
+		const bbq_series *observed = second.composite().band(bbq_band::observed);
+		QVERIFY(observed != nullptr);
+		QCOMPARE(observed->fetched_utc(), now - 60);
+
 		for (const char *band : {"current", "observed", "nowcast", "hourly", "extended"}) {
 			second.m_succeeded.insert(QString::fromLatin1(band), now - 300 + 20);
 		}

@@ -9835,6 +9835,13 @@ three rounds dropped it. And the backfill of yesterday, six hours apart
 by design, was asked every round for the same reason as everything
 else; its stamp is kept with the rest.
 
+**What a round did not fetch keeps its age** (2026-12-21). A round that
+mended an old day while today's readings were not due (sec 12.13.4)
+loaded them from the archive with no fetch time, and the head said so:
+until the next round every applet reading the server showed "Never
+updated" over a live graph. Seen on vibes.se in the rounds of 21:35 and
+21:45. The observed band's time is now taken from the kept schedule.
+
 **A round that asks for nothing ends at once** (2026-12-21). The wait
 began after the round had already settled, so one started within seconds
 of the last sat out its thirty seconds and named every band as
@@ -19161,10 +19168,12 @@ Theme". On a fresh install the station box reads "Station:, Station":
 its text is empty, so Qt falls back to naming it from its buddy, and the
 description repeats the word. That lasts until a station is set.
 
-**The desktop shares the cause and is not measured.** On Linux the
-AT-SPI bridge takes its root from the same call, so Orca very likely
-found nothing either, from 8edc558 until this. There is no AT-SPI
-session or `pyatspi` on this machine to show it.
+**Measured 2026-12-21, on a private AT-SPI bus under Xvfb:** the desktop
+does expose it all, 68 nodes, the graph with its reading and each
+drop-down with its label. Two faults showed. The slider had no name:
+since 3aca22b it shares a box with its "Default" button, and Qt looks for
+a label only among a control's siblings, so it is named outright now. The
+other is sec 15.16's "Never updated".
 
 **No automated test catches this.** The accessibility tests query a
 widget's interface directly and never need the root, which is why they
