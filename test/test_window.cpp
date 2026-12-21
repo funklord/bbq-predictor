@@ -1291,13 +1291,22 @@ void test_window::text_twice_the_size_is_cut_nowhere() {
 	QVERIFY2(under >= needed, qPrintable(QStringLiteral("%1 px under the plot for %2")
 	                                             .arg(under).arg(needed)));
 
-	const int across = window.m_control_scroll->viewport()->width();
-	for (QWidget *item : window.m_control_items) {
-		const int right = item->mapTo(window.m_controls, QPoint(item->width(), 0)).x();
-		QVERIFY2(right <= across, qPrintable(QStringLiteral("a %1 ends at %2 of %3")
-		                 .arg(QString::fromLatin1(item->metaObject()->className()))
-		                 .arg(right).arg(across)));
-	}
+	/* Waited for: the scroll bar's coming lays the controls out again. */
+	QString past;
+	const auto all_inside = [&window, &past]() {
+		const int across = window.m_control_scroll->viewport()->width();
+		past.clear();
+		for (QWidget *item : window.m_control_items) {
+			const int right = item->mapTo(window.m_controls, QPoint(item->width(), 0)).x();
+			if (right > across) {
+				past = QStringLiteral("a %1 ends at %2 of %3")
+				               .arg(QString::fromLatin1(item->metaObject()->className()))
+				               .arg(right).arg(across);
+			}
+		}
+		return past.isEmpty();
+	};
+	QVERIFY2(QTest::qWaitFor(all_inside, 3000), qPrintable(past));
 
 	std::unique_ptr<QDialog> dialog(window.make_grill_dialog());
 	dialog->show();
