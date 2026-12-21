@@ -5,14 +5,15 @@
 
 Copies the APK to OUT_DIR, named by its version code, and writes latest.txt
 beside it, signed by the publishing key (project.md sec 11.20): ECDSA
-P-256 with SHA-256 over every byte before the last line. openssl asks for
-the key's passphrase on the terminal. Nothing is changed where the key
-cannot sign, or its signature does not verify by the half the app carries.
+P-256 with SHA-256 over every byte before the last line. Nothing is
+changed where the key cannot sign, or its signature does not verify by the
+half the app carries.
 
 The package, its version code and version are read from the APK, not from
 what make believes of it. Refused: an APK of another app, one that can be
 debugged (Android lets such an app be put back to an older version), one
-with no updater in it, and a version code not above the one offered. Copy OUT_DIR up with latest.txt last.
+with no updater in it, and a version code not above the one offered. On the
+server, latest.txt is put last.
 """
 
 import base64
@@ -55,7 +56,7 @@ def main():
 		sys.exit("update_out: version code %d is not above %d, which %s offers; raise VERSION" % (code, offered(out), out))
 	if not os.path.isfile(private):
 		sys.exit("update_out: cannot sign: there is no %s.\n"
-		         "update_out:   The holder makes it, once: make android-publish-key" % private)
+		         "update_out:   It is made once: make android-publish-key" % private)
 	name = "bbq-predictor-%d-%s.apk" % (code, abi.group(1))
 	with open(apk, "rb") as f:
 		body = f.read()
@@ -66,8 +67,7 @@ def main():
 		with open(plain, "wb") as f:
 			f.write(text)
 		if subprocess.run(["openssl", "dgst", "-sha256", "-sign", private, "-out", signed, plain]).returncode:
-			sys.exit("update_out: cannot sign with %s: no passphrase, or a wrong one. Nothing is offered.\n"
-			         "update_out:   The holder runs, in a terminal: make android-update-sign" % private)
+			sys.exit("update_out: cannot sign with %s. Nothing is offered." % private)
 		if subprocess.run(["openssl", "dgst", "-sha256", "-verify", public, "-signature", signed, plain], stdout=subprocess.DEVNULL).returncode:
 			sys.exit("update_out: %s is not the other half of %s, which the app carries. Nothing is offered." % (public, private))
 		with open(signed, "rb") as f:

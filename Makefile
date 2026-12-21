@@ -58,8 +58,7 @@
 #   make android-aab       -- the Play bundle instead; needs a keystore
 #   make android-update    -- the app that updates itself, and what the
 #                             holder's server offers it (sec 11.20)
-#   make android-update-sign  -- that one's last step alone, which asks for
-#                             the publishing key's passphrase
+#   make android-update-sign  -- that one's last step alone, the signed offer
 #   make android-release-key, android-publish-key  -- the two keys, once
 #
 #   The android-* targets from `install` down need a device on adb.
@@ -184,7 +183,7 @@ ANDROID_TOOLS = $(lastword $(sort $(wildcard $(ANDROID_SDK_ROOT)/build-tools/*))
 
 # Updates from the holder's server (project.md sec 11.20): android-update
 # sets ANDROID_UPDATE_URL, and with it the build directory. latest.txt is
-# signed by a key of its own, which only the holder can use; its public
+# signed by a key of its own, which the server never has; its public
 # half, committed, goes into the app.
 ANDROID_UPDATE_OUT ?= build-android-update
 ANDROID_UPDATE_ADDRESS ?= http://vibes.se/$(TARGET)/update/
@@ -589,7 +588,7 @@ endef
 android-update-source:
 	@test -r "$(ANDROID_PUBLISH_PUBLIC)" || { \
 		echo "android: an updating build carries $(ANDROID_PUBLISH_PUBLIC), and there is none." >&2; \
-		echo "android:   The holder makes the key, once: make android-publish-key" >&2; exit 1; }
+		echo "android:   It is made once: make android-publish-key" >&2; exit 1; }
 	@test -n "$(ANDROID_KEYSTORE)" || { \
 		echo "android: an updating build is signed with $(TARGET)'s own key, and there is no" >&2; \
 		echo "android:   $(ANDROID_KEYS)/$(TARGET)-release.jks. Once: make android-release-key" >&2; exit 1; }
@@ -646,8 +645,7 @@ android: android-fresh $(if $(ANDROID_UPDATE_URL),android-update-source) $(ANDRO
 	$(call android_verify_signature,$(ANDROID_ARTIFACT))
 
 # The app that updates itself, and what the server offers it, in
-# ANDROID_UPDATE_OUT. Signing asks for the publishing key's passphrase, so
-# the last step is the holder's, alone as android-update-sign.
+# ANDROID_UPDATE_OUT. Putting it on the server is a step of its own.
 android-update:
 	$(MAKE) --no-print-directory android ANDROID_UPDATE_URL=$(ANDROID_UPDATE_ADDRESS)
 	$(MAKE) --no-print-directory android-update-sign
@@ -668,13 +666,13 @@ android-release-key:
 	        -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=$(TARGET), O=vibes.se" \
 	        -storepass:file "$$key.pass" && echo "android: $$key.jks; losing it ends updates"
 
-# The holder's: asks for a passphrase, which is written nowhere.
+# No passphrase, so that a release needs nobody at a terminal: the key guards
+# against the server and the network, and neither has it.
 android-publish-key:
 	@test ! -e "$(ANDROID_PUBLISH_KEY)" || { \
 		echo "android: $(ANDROID_PUBLISH_KEY) is there already, and is not replaced" >&2; exit 1; }
 	@umask 077; mkdir -p $(dir $(ANDROID_PUBLISH_KEY)) && \
-	openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -aes-256-cbc -out $(ANDROID_PUBLISH_KEY)
-	@echo "Once more, to take its public half out:"
+	openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out $(ANDROID_PUBLISH_KEY)
 	@openssl pkey -in $(ANDROID_PUBLISH_KEY) -pubout -out $(ANDROID_PUBLISH_PUBLIC)
 	@chmod 644 $(ANDROID_PUBLISH_PUBLIC); echo "android: $(ANDROID_PUBLISH_PUBLIC) goes into the tree: commit it"
 

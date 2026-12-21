@@ -5411,8 +5411,10 @@ metered, and puts up a notice whose tap opens Android's installer.
   version said, newer, and signed as the installed app is. Plain http is
   enough for that: who sits on the path can withhold an update and no more.
 - **Two keys, made once, outside every tree** in `~/.android-keys`: `make
-  android-release-key`, and the holder's own `make android-publish-key`,
-  whose passphrase is written nowhere. With the release key there, every
+  android-release-key` and `make android-publish-key`. The publishing key
+  has no passphrase (holder, 2026-12-21): a step of theirs in each release
+  would defeat the updater, and what the key guards against, the server and
+  the network, never has it. With the release key there, every
   build is signed with it and is a release one; `tool/update_out.py` refuses
   an app that can be debugged, which Android lets go back to an older
   version. Every APK until now was such a one under this account's debug
@@ -5430,8 +5432,13 @@ Seen 2026-12-20 on an API 36 emulator, with keys made for the test: 0.81-001
 fetched an 0.81-002 signed by another key and deleted it, saying so; the
 right one was told of in a notice after Android had asked about notices, its
 tap opened the installer, and after Update the app was 0.81-002 with its
-first install date and the notice gone. No phone has had it: the holder has
-the publishing key still to make.
+first install date and the notice gone.
+
+0.82-003 for arm64-v8a was the first offered, 2026-12-21, by
+`make android-update ANDROID_ABI=arm64-v8a` and then `android-publish
+bbq-predictor build-android-update android-update/publish.pub`. The same
+version for x86_64, on that emulator, read the offer and believed it; over a
+copy with the debug key Android refused it. No phone has had it yet.
 
 ## 12. The history is permanent, the forecasts are not
 
