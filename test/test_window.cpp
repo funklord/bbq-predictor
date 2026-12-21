@@ -42,6 +42,7 @@
 #include "qtkit/qtkit_style.h"
 #include "ui/locator.h"
 #include "ui/main_window.h"
+#include "ui/text_size.h"
 #include "ui/tray_icon.h"
 #include "wu/feed.h"
 
@@ -134,6 +135,7 @@ private slots:
 	void the_tray_says_how_old_its_reading_is();
 	void the_tray_menu_starts_it_at_the_login();
 	void text_twice_the_size_is_cut_nowhere();
+	void the_scale_in_qts_own_fonts_is_remembered();
 	void the_tray_reads_the_owner_of_now_not_the_finest_band();
 	void the_tray_says_nought_not_minus_nought();
 	void every_labelled_control_is_named_by_its_label();
@@ -1296,6 +1298,46 @@ void test_window::text_twice_the_size_is_cut_nowhere() {
 		                 .arg(QString::fromLatin1(item->metaObject()->className()))
 		                 .arg(right).arg(across)));
 	}
+
+	std::unique_ptr<QDialog> dialog(window.make_grill_dialog());
+	dialog->show();
+	QVERIFY(QTest::qWaitForWindowExposed(dialog.get()));
+	QVERIFY2(dialog->width() <= 360 && dialog->height() <= 640,
+	         qPrintable(QStringLiteral("the grilling dialog is %1 by %2")
+	                            .arg(dialog->width()).arg(dialog->height())));
+	for (const QPushButton *button : dialog->findChildren<QPushButton *>()) {
+		const QRect at(button->mapTo(dialog.get(), QPoint()), button->size());
+		QVERIFY2(dialog->rect().contains(at), qPrintable(button->text()));
+	}
+}
+
+/*
+ * Qt keeps the font sizes of its first start on a phone, scaled and with no
+ * word of it (sec 11.21).
+ */
+void test_window::the_scale_in_qts_own_fonts_is_remembered() {
+	QTemporaryDir made;
+	QCOMPARE(bbq_style_text_scale(made.path(), 2.0), 1.0);
+	QFile style(made.filePath(QStringLiteral("style.json")));
+	QVERIFY(style.open(QIODevice::WriteOnly) && style.write("{}") == 2);
+	QCOMPARE(bbq_style_text_scale(made.path(), 2.0), 2.0);
+	/* The owner has changed it since; Qt's fonts have not. */
+	QCOMPARE(bbq_style_text_scale(made.path(), 1.3), 2.0);
+
+	/* From before it was written down, where nobody knows. */
+	QTemporaryDir older;
+	QFile old(older.filePath(QStringLiteral("style.json")));
+	QVERIFY(old.open(QIODevice::WriteOnly));
+	QVERIFY(old.setFileTime(QDateTime::currentDateTime().addDays(-3),
+	                        QFileDevice::FileModificationTime));
+	old.close();
+	QCOMPARE(bbq_style_text_scale(older.path(), 1.3), 1.0);
+	QCOMPARE(bbq_style_text_scale(older.path(), 2.0), 1.0);
+
+	QFile spoilt(made.filePath(QStringLiteral("bbq-text-scale")));
+	QVERIFY(spoilt.open(QIODevice::WriteOnly) && spoilt.write("nan") == 3);
+	spoilt.close();
+	QCOMPARE(bbq_style_text_scale(made.path(), 1.3), 1.3);
 }
 
 /*

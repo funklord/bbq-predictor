@@ -5494,8 +5494,18 @@ Status:  settled 2026-12-21
 Decides: text-size
 
 Android's *Font size* is for whoever cannot read the usual one, and Qt does
-not follow it. `qtkit_follow_text_size()` does, at the start and as the
+not follow it. `bbq_follow_text_size()` does, at the start and as the
 program comes back to the front.
+
+**Qt does take the size once.** It reads Android's fonts at the first start
+on a screen of a given density, the phone's scale in them, and keeps them
+in `style.json`, which does not say the scale. qtkit's
+`qtkit_follow_text_size()` scales them again: a fresh install on a phone at
+2.0 came up at four times the size (emulator, 2026-12-21), while one
+installed over an older copy looked right. So the scale of that first start
+is kept beside the file, one for light and one for dark, and only the
+difference is applied. Reported to
+qtkit; ours goes when qtkit does it.
 
 **The graph had to be made for it.** Every label row in it was 14 pixels,
 the gutters fixed and the space under the plot 30, which at twice the size
@@ -5504,6 +5514,10 @@ space, and the gutters and the space below are measured; at the usual sizes
 the picture is the same to the pixel, in both layouts (compared with
 0.82-003). The controls' second column takes what the first leaves, where
 the fields' own least widths ran past the screen's edge.
+
+**The *Grilling...* dialog** was wider and taller than the screen, its OK past
+the edge. A field goes under its label where both do not fit, and the fields
+scroll between the text and the buttons.
 
 The same goes for a large font on a desktop. Seen at 1.0, 1.3 and 2.0 on an
 API 36 emulator, and at 18 points off screen.

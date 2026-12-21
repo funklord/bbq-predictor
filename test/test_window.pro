@@ -17,6 +17,7 @@ SOURCES += test_window.cpp \
 	$$PWD/../src/ui/accessibility.cpp \
 	$$PWD/../src/ui/locator.cpp \
 	$$PWD/../src/ui/main_window.cpp \
+	$$PWD/../src/ui/text_size.cpp \
 	$$PWD/../src/ui/theme.cpp \
 	$$PWD/../src/ui/tray_icon.cpp \
 	$$PWD/../src/ui/widget_picture.cpp \
@@ -40,6 +41,7 @@ HEADERS += \
 	$$PWD/../src/ui/accessibility.h \
 	$$PWD/../src/ui/locator.h \
 	$$PWD/../src/ui/main_window.h \
+	$$PWD/../src/ui/text_size.h \
 	$$PWD/../src/ui/theme.h \
 	$$PWD/../src/ui/tray_icon.h \
 	$$PWD/../src/ui/widget_picture.h \

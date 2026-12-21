@@ -116,6 +116,7 @@ SOURCES += \
 	src/ui/accessibility.cpp \
 	src/ui/layout.cpp \
 	src/ui/locator.cpp \
+	src/ui/text_size.cpp \
 	src/ui/theme.cpp \
 	src/ui/widget_picture.cpp \
 	src/ui/main_window.cpp \
@@ -132,6 +133,7 @@ HEADERS += \
 	src/ui/accessibility.h \
 	src/ui/layout.h \
 	src/ui/locator.h \
+	src/ui/text_size.h \
 	src/ui/theme.h \
 	src/ui/widget_picture.h \
 	src/ui/main_window.h \

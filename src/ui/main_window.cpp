@@ -34,6 +34,7 @@
 #include <QPushButton>
 #include <QStringList>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QFrame>
 #include <QVBoxLayout>
 
@@ -1107,6 +1108,9 @@ void bbq_main_window::set_layout(bbq_layout layout) {
 	 * picks for a narrow window under a mouse (sec 10.9).
 	 */
 	qtkit_set_touch(layout == bbq_layout::mobile);
+
+	/* Enough for an id in a row; in a column the screen decides. */
+	m_station_box->setMinimumWidth(m_wide_controls ? 90 : 0);
 
 	if (!m_wide_controls) {
 		/*
@@ -2494,6 +2498,32 @@ QString said_as(const grill_question &question, double value) {
  * only what changed is written, so an untouched OK writes nothing;
  * Restore Defaults puts every one back to following, and OK makes it so.
  */
+namespace {
+
+/* As large as what is in it where there is room, and scrolled down where
+ * there is not; never across. */
+class form_scroll : public QScrollArea {
+public:
+	explicit form_scroll(QWidget *parent) : QScrollArea(parent) {
+		setWidgetResizable(true);
+		setFrameShape(QFrame::NoFrame);
+		setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+		qtkit_scroll_by_finger(this);
+	}
+
+	QSize sizeHint() const override {
+		return widget() != nullptr ? widget()->sizeHint() : QScrollArea::sizeHint();
+	}
+
+	QSize minimumSizeHint() const override {
+		const int bar = verticalScrollBar()->sizeHint().width();
+		const int across = widget() != nullptr ? widget()->minimumSizeHint().width() : 0;
+		return QSize(across + bar, fontMetrics().height() * 4);
+	}
+};
+
+} // namespace
+
 QDialog *bbq_main_window::make_grill_dialog() {
 	QDialog *dialog = new QDialog(this);
 	dialog->setWindowTitle(tr("Grilling weather"));
@@ -2576,10 +2606,34 @@ QDialog *bbq_main_window::make_grill_dialog() {
 		}
 	});
 
+	/*
+	 * A field goes under its label where both do not fit, and what is then
+	 * taller than the screen scrolls between the text and the buttons: with
+	 * a phone's text at twice its size OK was past the edge (sec 11.21).
+	 */
+	form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+	form->setContentsMargins(0, 0, 0, 0);
+	QWidget *questions = new QWidget;
+	questions->setLayout(form);
+	form_scroll *scroll = new form_scroll(dialog);
+	scroll->setWidget(questions);
+
 	QVBoxLayout *layout = new QVBoxLayout(dialog);
 	layout->addWidget(about);
-	layout->addLayout(form);
+	layout->addWidget(scroll, 1);
 	layout->addWidget(buttons);
+
+	const QSize room = m_layout == bbq_layout::mobile
+	                           ? window()->size()
+	                           : screen()->availableGeometry().size();
+	const QMargins round = layout->contentsMargins();
+	if (buttons->sizeHint().width() + round.left() + round.right() > room.width()) {
+		buttons->setOrientation(Qt::Vertical);
+	}
+	const int wide = qMin(dialog->sizeHint().width(), room.width());
+	dialog->resize(wide, qMin(layout->hasHeightForWidth() ? layout->totalHeightForWidth(wide)
+	                                                      : dialog->sizeHint().height(),
+	                          room.height()));
 	return dialog;
 }
 
