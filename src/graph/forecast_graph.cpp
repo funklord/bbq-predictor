@@ -2289,6 +2289,15 @@ void bbq_forecast_graph::paint_graph(QPainter &painter, const QRect &exposed) {
 		widest = qMax(widest, gutter.horizontalAdvance(label));
 	}
 	/*
+	 * HOW TALL A ROW OF TEXT IS (sec 11.21). It was 14 pixels throughout,
+	 * which cut every label in half where a phone's owner had set the text
+	 * to twice its size. The three are a line's own space above and below,
+	 * so nothing moves at the usual sizes.
+	 */
+	const int label_high = qMax(14, gutter.height() - 3);
+	const int below_plot = qMax(m_metrics.margin_bottom,
+	                            m_metrics.ribbon_height + 3 + label_high + 3);
+	/*
 	 * On mobile the plot takes the whole width and the axis numbers are
 	 * drawn ON TOP of it (project.md sec 10.5).
 	 *
@@ -2303,7 +2312,9 @@ void bbq_forecast_graph::paint_graph(QPainter &painter, const QRect &exposed) {
 
 	const int margin_right =
 	        overlay_labels ? 0 : qMax(m_metrics.margin_right, widest + 10);
-	const int margin_left = overlay_labels ? 0 : m_metrics.margin_left;
+	const int clock_wide = gutter.horizontalAdvance(QStringLiteral("+00:00"));
+	const int margin_left =
+	        overlay_labels ? 0 : qMax(m_metrics.margin_left, clock_wide + 6);
 
 	/*
 	 * ONE PANEL (sec 3.19).
@@ -2322,7 +2333,7 @@ void bbq_forecast_graph::paint_graph(QPainter &painter, const QRect &exposed) {
 	const int stack = 0;
 	const QRect plot(margin_left, margin_top,
 	                 width() - margin_left - margin_right,
-	                 height() - margin_top - m_metrics.margin_bottom - stack);
+	                 height() - margin_top - below_plot - stack);
 	/*
 	 * The same rectangle. Everything positioned below the chart --
 	 * the ribbon, the clock, the now marker's foot -- was written
@@ -2675,7 +2686,7 @@ void bbq_forecast_graph::paint_graph(QPainter &painter, const QRect &exposed) {
 	 */
 	const auto edge_label = [&](double x, double y, double wide,
 	                            Qt::Alignment align, const QString &text) {
-		const QRectF box(x, y, wide, 14);
+		const QRectF box(x, y, wide, label_high);
 
 		if (overlay_labels) {
 			const QFontMetrics measured(label_font);
@@ -2713,11 +2724,11 @@ void bbq_forecast_graph::paint_graph(QPainter &painter, const QRect &exposed) {
 	 */
 	const double left_label_x = overlay_labels ? plot.left() + 4 : 2;
 	const double left_label_wide =
-	        overlay_labels ? 80 : m_metrics.margin_left - 6;
+	        overlay_labels ? qMax(80, clock_wide + 4) : margin_left - 6;
 	const Qt::Alignment left_align =
 	        overlay_labels ? Qt::AlignLeft : Qt::AlignRight;
 
-	const double right_label_wide = overlay_labels ? 90 : margin_right - 6;
+	const double right_label_wide = overlay_labels ? qMax(90, widest + 4) : margin_right - 6;
 	const double right_label_x = overlay_labels
 	                                     ? plot.right() - right_label_wide - 4
 	                                     : width() - margin_right + 4;
@@ -2834,7 +2845,7 @@ void bbq_forecast_graph::paint_graph(QPainter &painter, const QRect &exposed) {
 		painter.setPen(m_palette.axis_text);
 		const QRectF label(x - tick_half,
 		                   chance_plot.bottom() + m_metrics.ribbon_height + 3,
-		                   tick_half * 2.0, 14);
+		                   tick_half * 2.0, label_high);
 		painter.drawText(label, Qt::AlignCenter, stamp);
 	}
 
@@ -3669,7 +3680,10 @@ void bbq_forecast_graph::paint_graph(QPainter &painter, const QRect &exposed) {
 					 * fix for its neighbour.
 					 */
 					QPolygonF trace;
-					for (double x = head.x(); x <= head.x() + 128.0;
+					const QString caption = tr("bias-corrected");
+					const double caption_wide =
+					        qMax(120, painter.fontMetrics().horizontalAdvance(caption) + 4);
+					for (double x = head.x(); x <= head.x() + caption_wide + 8.0;
 					     x += 1.0) {
 						const int column_at = int(x) - plot.left();
 						if (column_at < 0 ||
@@ -3686,18 +3700,17 @@ void bbq_forecast_graph::paint_graph(QPainter &painter, const QRect &exposed) {
 
 					const auto collides = [&](double at_offset) {
 						const QRectF box(head.x() + 4, head.y() + at_offset,
-						                 120, 14);
+						                 caption_wide, label_high);
 
 						return bbq_box_meets_polyline(box, corrected_run) ||
 						       bbq_box_meets_polyline(box, trace);
 					};
 
-					if (collides(offset) && !collides(-offset - 12.0)) {
-						offset = -offset - 12.0;
+					if (collides(offset) && !collides(-offset - label_high + 2.0)) {
+						offset = -offset - label_high + 2.0;
 					}
 
-					const QRectF where(head.x() + 4, head.y() + offset, 120, 14);
-					const QString caption = tr("bias-corrected");
+					const QRectF where(head.x() + 4, head.y() + offset, caption_wide, label_high);
 
 					/*
 					 * Haloed for the same reason the tray number is
@@ -3870,7 +3883,7 @@ void bbq_forecast_graph::paint_graph(QPainter &painter, const QRect &exposed) {
 		const double text_wide = QFontMetrics(label_font).horizontalAdvance(text);
 		const double left =
 		        align.testFlag(Qt::AlignRight) ? x + wide - text_wide : x;
-		return QRectF(left, y, text_wide, 14);
+		return QRectF(left, y, text_wide, label_high);
 	};
 
 	std::vector<QRectF> top_labels;
@@ -3894,7 +3907,7 @@ void bbq_forecast_graph::paint_graph(QPainter &painter, const QRect &exposed) {
 			        local_time(midnight, zone).toString(QStringLiteral("ddd d"));
 
 			/* Skip one that would be drawn off the right-hand edge. */
-			if (x + 52 > plot.right()) {
+			if (x + qMax(52, day_measured.horizontalAdvance(name) + 4) > plot.right()) {
 				continue;
 			}
 
@@ -3907,7 +3920,7 @@ void bbq_forecast_graph::paint_graph(QPainter &painter, const QRect &exposed) {
 			 * as edge_label draws it -- the plate, from x + 1.
 			 */
 			const QRectF plate(x + 1, plot.top() + 2,
-			                   day_measured.horizontalAdvance(name) + 6, 14);
+			                   day_measured.horizontalAdvance(name) + 6, label_high);
 			if (m_kept_clear.intersects(plate)) {
 				continue;
 			}
@@ -3920,7 +3933,7 @@ void bbq_forecast_graph::paint_graph(QPainter &painter, const QRect &exposed) {
 			 * two above. In the desktop's gutters no label meets a name.
 			 */
 			const QRectF letters(x + 4, plot.top() + 2,
-			                     day_measured.horizontalAdvance(name), 14);
+			                     day_measured.horizontalAdvance(name), label_high);
 			bool under_label = false;
 			for (const QRectF &label : top_labels) {
 				under_label = under_label || label.intersects(letters);
@@ -3965,7 +3978,8 @@ void bbq_forecast_graph::paint_graph(QPainter &painter, const QRect &exposed) {
 			 */
 			painter.setPen(m_palette.axis_text);
 
-			edge_label(x + 4, plot.top() + 2, 56, Qt::AlignLeft, name);
+			edge_label(x + 4, plot.top() + 2,
+			           qMax(56, day_measured.horizontalAdvance(name) + 4), Qt::AlignLeft, name);
 
 			painter.setFont(label_font);
 		}
@@ -4170,7 +4184,7 @@ void bbq_forecast_graph::paint_graph(QPainter &painter, const QRect &exposed) {
 
 	edge_label(left_label_x, plot.top() - 2, left_label_wide, left_align,
 	           high_text);
-	edge_label(left_label_x, plot.bottom() - 12, left_label_wide, left_align,
+	edge_label(left_label_x, plot.bottom() - label_high + 2, left_label_wide, left_align,
 	           low_text);
 
 	edge_label(left_label_x, chance_plot.bottom() + m_metrics.ribbon_height + 3,

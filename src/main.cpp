@@ -27,6 +27,7 @@
 #include "qtkit/qtkit_stop_signals.h"
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_surface_guard.h"
+#include "qtkit/qtkit_text_size.h"
 #include "ui/accessibility.h"
 #ifdef BBQ_PORTAL
 #include "ui/desktop_portal.h"
@@ -619,6 +620,8 @@ int main(int argc, char *argv[]) {
 		/* TDE's own font: Qt's guess there is a size larger than every
 		 * program beside it, and the graph's labels are sized from it. */
 		qtkit_follow_desktop_font();
+		/* A phone's "Font size", which Qt does not follow (sec 11.21). */
+		qtkit_follow_text_size(shown);
 	}
 
 	/*

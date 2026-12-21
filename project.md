@@ -5484,6 +5484,30 @@ bbq-predictor build-android-update android-update/publish.pub`. The same
 version for x86_64, on that emulator, read the offer and believed it; over a
 copy with the debug key Android refused it. No phone has had it yet.
 
+### 11.21 The phone's font size {#text-size}
+
+Status:  settled 2026-12-21
+Decides: text-size
+
+Android's *Font size* is for whoever cannot read the usual one, and Qt does
+not follow it. `qtkit_follow_text_size()` does, at the start and as the
+program comes back to the front.
+
+**The graph had to be made for it.** Every label row in it was 14 pixels,
+the gutters fixed and the space under the plot 30, which at twice the size
+cut each label in half. A row is now the font's height less the line's own
+space, and the gutters and the space below are measured; at the usual sizes
+the picture is the same to the pixel, in both layouts (compared with
+0.82-003). The controls' second column takes what the first leaves, where
+the fields' own least widths ran past the screen's edge.
+
+The same goes for a large font on a desktop. Seen at 1.0, 1.3 and 2.0 on an
+API 36 emulator, and at 18 points off screen.
+
+**The keyboard's Enter says what it does**: Search in *Find...* and Go in
+the station field. Qt offers Next wherever a widget is below the field, so
+Enter went to a button and looked for nothing.
+
 ## 12. The history is permanent, the forecasts are not
 
 Everything before this section was an applet with no memory. Each refresh

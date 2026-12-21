@@ -39,6 +39,7 @@
 
 #include <memory>
 
+#include "qtkit/qtkit_field.h"
 #include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_flow_layout.h"
 #include "qtkit/qtkit_sheet.h"
@@ -258,6 +259,7 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 	m_station_box = new qtkit_combo_box(this);
 	m_station_box->setEditable(true);
 	m_station_box->setInsertPolicy(QComboBox::NoInsert);
+	qtkit_enter_key(m_station_box, Qt::EnterKeyGo);
 	m_station_box->lineEdit()->setPlaceholderText(
 	        tr("station, e.g. ISTOCK822"));
 
@@ -343,16 +345,20 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 	m_find_button->setToolTip(tr("Find stations near a place"));
 
 	connect(m_find_button, &QPushButton::clicked, this, [this]() {
-		bool typed = false;
-		const QString place = QInputDialog::getText(
-		        this, tr("Find stations"), tr("Place:"), QLineEdit::Normal,
-		        QString(), &typed);
-
-		if (!typed || place.trimmed().isEmpty()) {
+		QInputDialog ask(this);
+		ask.setWindowTitle(tr("Find stations"));
+		ask.setLabelText(tr("Place:"));
+		ask.setInputMode(QInputDialog::TextInput);
+		/* A phone's Enter was Next, which went to a button beside the
+		 * field and looked for nothing. */
+		if (QLineEdit *field = ask.findChild<QLineEdit *>()) {
+			qtkit_enter_key(field, Qt::EnterKeySearch);
+		}
+		if (ask.exec() != QDialog::Accepted || ask.textValue().trimmed().isEmpty()) {
 			return;
 		}
 
-		m_feed->search_places(place);
+		m_feed->search_places(ask.textValue());
 	});
 
 	/*
@@ -1060,6 +1066,13 @@ void bbq_main_window::set_control_spacing(int across, int down) {
 	set_layout(m_layout);
 }
 
+namespace {
+
+/* A control's horizontal size policy, before the narrow shape took it. */
+const char own_policy[] = "bbq_own_policy";
+
+} // namespace
+
 void bbq_main_window::set_layout(bbq_layout layout) {
 	m_graph->set_layout(layout);
 
@@ -1132,13 +1145,26 @@ void bbq_main_window::set_layout(bbq_layout layout) {
 		 */
 		int row = 0;
 
+		/*
+		 * And with text twice the usual size a field's own least width
+		 * is past the screen's (sec 11.21): it gets what is left. The
+		 * wide shape has its policies back below.
+		 */
+		const auto add_value = [grid](QWidget *item, int at) {
+			if (!item->property(own_policy).isValid()) {
+				item->setProperty(own_policy, int(item->sizePolicy().horizontalPolicy()));
+			}
+			item->setSizePolicy(QSizePolicy::Ignored, item->sizePolicy().verticalPolicy());
+			grid->addWidget(item, at, 1);
+		};
+
 		for (int i = 0; i < m_control_items.size(); ++i) {
 			QWidget *item = m_control_items.at(i);
 			const bool is_label = qobject_cast<QLabel *>(item) != nullptr;
 
 			if (is_label && i + 1 < m_control_items.size()) {
 				grid->addWidget(item, row, 0);
-				grid->addWidget(m_control_items.at(i + 1), row, 1);
+				add_value(m_control_items.at(i + 1), row);
 				++i;
 				++row;
 				continue;
@@ -1152,7 +1178,7 @@ void bbq_main_window::set_layout(bbq_layout layout) {
 			if (i + 1 < m_control_items.size() &&
 			    qobject_cast<QLabel *>(m_control_items.at(i + 1)) == nullptr) {
 				grid->addWidget(item, row, 0);
-				grid->addWidget(m_control_items.at(i + 1), row, 1);
+				add_value(m_control_items.at(i + 1), row);
 				++i;
 			} else {
 				grid->addWidget(item, row, 0, 1, 2);
@@ -1182,6 +1208,11 @@ void bbq_main_window::set_layout(bbq_layout layout) {
 		                        m_metrics.control_margin, 0);
 
 		for (QWidget *item : m_control_items) {
+			const QVariant own = item->property(own_policy);
+			if (own.isValid()) {
+				item->setSizePolicy(QSizePolicy::Policy(own.toInt()),
+				                    item->sizePolicy().verticalPolicy());
+			}
 			row->addWidget(item);
 		}
 

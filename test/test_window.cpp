@@ -133,6 +133,7 @@ private slots:
 	void an_unscored_lead_does_not_claim_the_archive_is_empty();
 	void the_tray_says_how_old_its_reading_is();
 	void the_tray_menu_starts_it_at_the_login();
+	void text_twice_the_size_is_cut_nowhere();
 	void the_tray_reads_the_owner_of_now_not_the_finest_band();
 	void the_tray_says_nought_not_minus_nought();
 	void every_labelled_control_is_named_by_its_label();
@@ -1259,6 +1260,42 @@ void test_window::an_unscored_lead_does_not_claim_the_archive_is_empty() {
 	QVERIFY2(elsewhere.contains(QStringLiteral("1h")),
 	         qPrintable(QStringLiteral("the line does not name the lead it "
 	                                   "has nothing for: %1").arg(elsewhere)));
+}
+
+/*
+ * A phone's "Font size" goes to twice the usual (sec 11.21). The graph's rows
+ * were 14 pixels whatever the font, which cut each label in half, and the
+ * fields' own least widths took the controls past the screen.
+ */
+void test_window::text_twice_the_size_is_cut_nowhere() {
+	const QFont usual = QApplication::font();
+	const auto put_back = qScopeGuard([usual]() { QApplication::setFont(usual); });
+	QFont large = usual;
+	large.setPixelSize(28);
+	QApplication::setFont(large);
+
+	bbq_main_window window;
+	window.set_layout(bbq_layout::mobile);
+	window.resize(360, 640);
+	window.show();
+	QVERIFY(QTest::qWaitForWindowExposed(&window));
+	QCoreApplication::processEvents();
+
+	bbq_forecast_graph *graph = window.graph();
+	graph->grab();
+	const int under = graph->height() - graph->plot_rect().bottom();
+	const int needed = bbq_metrics_for(bbq_layout::mobile).ribbon_height +
+	                   QFontMetrics(graph->font()).height();
+	QVERIFY2(under >= needed, qPrintable(QStringLiteral("%1 px under the plot for %2")
+	                                             .arg(under).arg(needed)));
+
+	const int across = window.m_control_scroll->viewport()->width();
+	for (QWidget *item : window.m_control_items) {
+		const int right = item->mapTo(window.m_controls, QPoint(item->width(), 0)).x();
+		QVERIFY2(right <= across, qPrintable(QStringLiteral("a %1 ends at %2 of %3")
+		                 .arg(QString::fromLatin1(item->metaObject()->className()))
+		                 .arg(right).arg(across)));
+	}
 }
 
 /*
