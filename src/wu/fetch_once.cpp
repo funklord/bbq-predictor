@@ -374,7 +374,17 @@ int bbq_wu_fetch_once(const QString &station_id, const QString &geocode, int tim
 	out.flush();
 
 	feed.refresh();
-	loop.exec();
+
+	/*
+	 * A scheduled round seconds after the last has nothing due, and one
+	 * without a request has already settled: a loop entered then runs to the
+	 * timeout and calls every band unanswered.
+	 */
+	if (feed.is_busy()) {
+		loop.exec();
+	} else {
+		out << "fetch-once: nothing was asked for\n";
+	}
 
 	const bbq_composite &composite = feed.composite();
 

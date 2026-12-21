@@ -9835,6 +9835,12 @@ three rounds dropped it. And the backfill of yesterday, six hours apart
 by design, was asked every round for the same reason as everything
 else; its stamp is kept with the rest.
 
+**A round that asks for nothing ends at once** (2026-12-21). The wait
+began after the round had already settled, so one started within seconds
+of the last sat out its thirty seconds and named every band as
+unanswered. The timer's rounds are five minutes apart and never met it;
+somebody running the publisher by hand did.
+
 **Measured:** ISTOCK877's round fell from four WU requests to one when
 only the current reading was due; a round seconds later had nothing due
 and exited 0; the head kept every band. `test_feed` runs three feeds on

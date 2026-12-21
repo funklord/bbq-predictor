@@ -1,5 +1,7 @@
 #include <QDateTime>
+#include <QDataStream>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QProcess>
@@ -43,6 +45,7 @@ private slots:
 	void the_version_names_the_copyright_holder();
 	void the_applet_refuses_what_moved_here();
 	void demand_is_saved_before_the_round_fetches();
+	void a_round_with_nothing_due_ends_at_once();
 
 private:
 	QString m_publisher;
@@ -378,6 +381,60 @@ void test_publisher::demand_is_saved_before_the_round_fetches() {
 
 	/* And the file it came from was emptied, so the archive was the only copy. */
 	QCOMPARE(QFileInfo(demand).size(), qint64(0));
+}
+
+/*
+ * A round started seconds after the last has nothing due (sec 15.16). It
+ * waited out its thirty seconds and said no provider had answered, when
+ * none had been asked. The schedule here is one just met, so nothing is
+ * fetched and the test needs no network.
+ */
+void test_publisher::a_round_with_nothing_due_ends_at_once() {
+	QTemporaryDir home;
+	QVERIFY(home.isValid());
+	QString said;
+	const QString key = home.filePath(QStringLiteral("signing.key"));
+	QCOMPARE(run(m_publisher, home, {QStringLiteral("--generate-signing-key"), key}, &said), 0);
+
+	const qint64 now = QDateTime::currentSecsSinceEpoch();
+	QHash<QString, qint64> met;
+	for (const char *band : {"observed", "current", "radar", "nowcast", "extended", "hourly",
+	                         "regional", "backfill", "fill"}) {
+		met.insert(QString::fromLatin1(band), now);
+	}
+	QByteArray schedule;
+	QDataStream stream(&schedule, QIODevice::WriteOnly);
+	stream.setVersion(QDataStream::Qt_6_0);
+	stream << quint32(1) << met << true << 59.3 << 18.0;
+
+	const QString archive = home.filePath(QStringLiteral("archive.sqlite"));
+	{
+		QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"),
+		                                                  QStringLiteral("nothing-due"));
+		database.setDatabaseName(archive);
+		QVERIFY(database.open());
+		QSqlQuery query(database);
+		QVERIFY(query.exec(QStringLiteral("CREATE TABLE server_state ("
+		                                  "name TEXT NOT NULL PRIMARY KEY, "
+		                                  "value BLOB NOT NULL)")));
+		query.prepare(QStringLiteral("INSERT INTO server_state VALUES (?, ?)"));
+		query.addBindValue(QStringLiteral("schedule/ITEST1"));
+		query.addBindValue(schedule);
+		QVERIFY(query.exec());
+	}
+	QSqlDatabase::removeDatabase(QStringLiteral("nothing-due"));
+
+	QElapsedTimer took;
+	took.start();
+	const int code = run(m_publisher, home,
+	                     {QStringLiteral("--dir"), home.filePath(QStringLiteral("published")),
+	                      QStringLiteral("--signing-key"), key, QStringLiteral("--station"),
+	                      QStringLiteral("ITEST1"), QStringLiteral("--history-path"), archive},
+	                     &said);
+	QVERIFY2(code == 0, qPrintable(QStringLiteral("exit %1, said: %2").arg(code).arg(said)));
+	QVERIFY2(said.contains(QStringLiteral("nothing was asked for")), qPrintable(said));
+	QVERIFY2(!said.contains(QStringLiteral("no answer")), qPrintable(said));
+	QVERIFY2(took.elapsed() < 20000, "the round waited for answers to nothing");
 }
 
 QTEST_GUILESS_MAIN(test_publisher)
