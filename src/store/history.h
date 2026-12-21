@@ -405,6 +405,8 @@ public:
 		int rows = 0;
 		qint64 first_utc = 0;
 		qint64 last_utc = 0;
+		/* The columns' totals: other values under the same times differ here. */
+		QByteArray totals;
 	};
 	std::vector<observation_month> observation_months(const QString &station) const;
 

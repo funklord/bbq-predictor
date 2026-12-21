@@ -9070,10 +9070,17 @@ prints the public half the applet is built with. Desktop and server
 only: nothing publishes from a phone, and getrandom() is not in bionic
 before API 28.
 
-- **A month is re-encoded only when its row count or first or last
-  reading differs from the last index**, which the store answers with
-  one grouped query; the previous index is read back and its signature
-  checked first, and anything wrong with it costs a full re-encode.
+- **A month is re-encoded only when its row count, first or last
+  reading, or a column's total differs from when its file was
+  written**, which the store answers with one grouped query; the
+  previous index is read back and its signature checked first, and
+  anything wrong with it costs a full re-encode. The totals came
+  2026-12-21: a day fetched again in tenths (sec 12.13.4) has as many
+  rows at the same times, so a past month never changed and no client
+  got the tenths. They are kept in the publisher's archive
+  (`published/<station>`) beside the file's digest, since the index has
+  no field for them; an archive with none encodes every month once.
+  They took a round over 157,515 rows from 189 to 278 ms.
 - **Unchanged bytes are not rewritten**, so an unchanged month keeps its
   inode and its signature, which is what lets the daemon answer a client
   "unchanged". Encoding and Ed25519 are both deterministic, so this
@@ -9113,8 +9120,9 @@ before API 28.
 - **A month is held only once the archive has every row** (since
   2026-10-25). The count `record_observations` returns was discarded,
   so a month the archive refused (disk full, a busy database) was
-  marked held anyway. Held months are never asked for again, and a past
-  month never changes on the server, so those rows were lost for good.
+  marked held anyway. A held month is asked for again only when its
+  digest changes, which for a past month is seldom, so those rows were
+  lost.
   That is sec 12.13.2's fault, in the path written after it: the scrape
   had been wired to check the count, and the server path never was. A
   shortfall now goes through the same `note_partial_store`, onto the

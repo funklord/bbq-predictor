@@ -334,7 +334,7 @@ int main(int argc, char *argv[]) {
 	 * with the round's report.
 	 */
 	const auto publishing = [dir, key](const QString &id, bool quiet) -> bbq_after_round {
-		return [dir, key, id, quiet](const bbq_composite &composite, const bbq_history &history) {
+		return [dir, key, id, quiet](const bbq_composite &composite, bbq_history &history) {
 			/*
 			 * Nothing to publish is not a publish. A station id a
 			 * stranger asked for that never answers would otherwise

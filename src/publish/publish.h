@@ -22,8 +22,9 @@ class bbq_signing_key;
  * goes last because the daemon reloads when it changes: by then every
  * file it lists is whole.
  *
- * A month whose row count and first and last readings match the existing
- * index is left alone, so a decade costs one grouped query per run. A
+ * A month whose row count, first and last readings and column totals are
+ * those its file was written from is left alone, so a decade costs one
+ * grouped query per run. The totals are kept in `history`. A
  * file whose bytes would not change is not rewritten, because encoding
  * and signing are deterministic and an unchanged file is what lets a
  * client be told "unchanged".
@@ -32,7 +33,7 @@ class bbq_signing_key;
  * 1 having said why on `error`.
  */
 int bbq_publish(const QString &dir, const QString &station,
-                const bbq_composite *composite, const bbq_history &history,
+                const bbq_composite *composite, bbq_history &history,
                 const bbq_signing_key &key, qint64 now_utc, QTextStream &out,
                 QTextStream &error);
 

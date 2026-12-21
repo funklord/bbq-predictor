@@ -47,6 +47,7 @@ private slots:
 	void publishing_twice_rewrites_nothing();
 	void a_station_with_no_observations_is_served_its_forecast();
 	void a_new_observation_rewrites_only_its_month();
+	void other_values_under_the_same_times_rewrite_their_month();
 	void a_round_with_no_bands_keeps_the_last_head();
 	void a_band_not_fetched_is_carried_from_the_last_head();
 	void a_station_that_cannot_be_a_path_is_refused();
@@ -659,6 +660,49 @@ void test_publish::a_new_observation_rewrites_only_its_month() {
 
 	/* And no head was written, since no round was given. */
 	QVERIFY(!QFile::exists(dir + "/ISTOCK877/head"));
+}
+
+/*
+ * A day fetched again in tenths replaces its rows where they stand
+ * (sec 12.13.4): as many, from the same first to the same last. The month
+ * was left alone for that, and no client ever got the tenths.
+ */
+void test_publish::other_values_under_the_same_times_rewrite_their_month() {
+	QTemporaryDir root;
+	bbq_history history;
+	QVERIFY(seed_history(history, root.filePath("history.sqlite"), "ISTOCK877"));
+	const QString dir = root.filePath("pub");
+	QString text;
+	QTextStream out(&text), error(&text);
+	QCOMPARE(bbq_publish(dir, "ISTOCK877", nullptr, history, m_key, 1790000100, out, error), 0);
+
+	const QByteArray august = contents(dir + "/ISTOCK877/2026-08");
+	const QByteArray september = contents(dir + "/ISTOCK877/2026-09");
+	const QByteArray index = contents(dir + "/ISTOCK877/index");
+
+	const uint16_t month = uint16_t(2026 * 12 + 7);
+	const auto rows = history.observation_rows("ISTOCK877", bbq_wire_month_begin(month),
+	                                           bbq_wire_month_end(month));
+	QVERIFY(rows.size() > 2);
+	bbq_sample mended = rows[1].sample;
+	mended.temperature = *mended.temperature + 0.3;
+	bbq_series again(bbq_band::observed, rows[1].provider);
+	again.set_samples({mended});
+	QCOMPARE(history.record_observations("ISTOCK877", again), 1);
+
+	QCOMPARE(bbq_publish(dir, "ISTOCK877", nullptr, history, m_key, 1790000200, out, error), 0);
+	QVERIFY(contents(dir + "/ISTOCK877/2026-08") != august);
+	QCOMPARE(contents(dir + "/ISTOCK877/2026-09"), september);
+	QVERIFY(contents(dir + "/ISTOCK877/index") != index);
+
+	/* A server that was here before the totals were kept mends itself. */
+	mended.temperature = *mended.temperature + 0.2;
+	again.set_samples({mended});
+	QCOMPARE(history.record_observations("ISTOCK877", again), 1);
+	QVERIFY(history.set_state_value(QStringLiteral("published/ISTOCK877"), QByteArray()));
+	const QByteArray once = contents(dir + "/ISTOCK877/2026-08");
+	QCOMPARE(bbq_publish(dir, "ISTOCK877", nullptr, history, m_key, 1790000300, out, error), 0);
+	QVERIFY(contents(dir + "/ISTOCK877/2026-08") != once);
 }
 
 void test_publish::a_round_with_no_bands_keeps_the_last_head() {

@@ -122,6 +122,20 @@ std::map<uint16_t, bbq_wire_index_entry> previous_index(const QString &path,
 	return entries;
 }
 
+/*
+ * What the archive's months held when their files were written, by the
+ * file's digest, so that another tree's or a restored file's totals are
+ * never taken for this one's. Kept in the archive: the index has no room
+ * for it, and a client has no use for it.
+ */
+QString published_state_name(const QString &station) {
+	return QStringLiteral("published/") + station;
+}
+
+QByteArray published_mark(const bbq_wire_index_entry &entry, const QByteArray &totals) {
+	return entry.digest.toHex() + ':' + totals;
+}
+
 bool same_entries(const std::vector<bbq_wire_index_entry> &a,
                   const std::map<uint16_t, bbq_wire_index_entry> &b) {
 	if (a.size() != b.size()) {
@@ -177,7 +191,7 @@ private:
 } // namespace
 
 int bbq_publish(const QString &dir, const QString &station,
-                const bbq_composite *composite, const bbq_history &history,
+                const bbq_composite *composite, bbq_history &history,
                 const bbq_signing_key &key, qint64 now_utc, QTextStream &out,
                 QTextStream &error) {
 	if (!bbq_wire_station_valid(station)) {
@@ -210,6 +224,9 @@ int bbq_publish(const QString &dir, const QString &station,
 	const QString index_path = station_dir + QStringLiteral("/index");
 	const auto previous = previous_index(index_path, station, key);
 	std::vector<bbq_wire_index_entry> entries;
+	const QByteArray marked = history.state_value(published_state_name(station));
+	const QList<QByteArray> held_marks = marked.split(',');
+	QByteArrayList marks;
 
 	for (const bbq_history::observation_month &summary : history.observation_months(station)) {
 		const uint16_t month = bbq_wire_month_of(summary.begin_utc);
@@ -219,7 +236,9 @@ int bbq_publish(const QString &dir, const QString &station,
 		if (old != previous.end() && old->second.rows == uint32_t(summary.rows) &&
 		    old->second.first_utc == summary.first_utc &&
 		    old->second.last_utc == summary.last_utc &&
-		    QFile(path).size() == qint64(old->second.bytes)) {
+		    QFile(path).size() == qint64(old->second.bytes) &&
+		    held_marks.contains(published_mark(old->second, summary.totals))) {
+			marks.append(published_mark(old->second, summary.totals));
 			entries.push_back(old->second);
 			continue;
 		}
@@ -258,6 +277,7 @@ int bbq_publish(const QString &dir, const QString &station,
 		entry.digest = bbq_wire_digest(file);
 		entry.first_utc = rows.samples.front().start_utc;
 		entry.last_utc = rows.samples.back().start_utc;
+		marks.append(published_mark(entry, summary.totals));
 		entries.push_back(entry);
 	}
 
@@ -278,6 +298,13 @@ int bbq_publish(const QString &dir, const QString &station,
 			return 1;
 		}
 		written += changed ? 1 : 0;
+	}
+
+	/* After the index: marks that failed to go in cost one more encoding. */
+	if (marks.join(',') != marked &&
+	    !history.set_state_value(published_state_name(station), marks.join(','))) {
+		error << "publish: " << station << ": the months' totals were not kept ("
+		      << history.last_error() << "), so they are encoded again next round\n";
 	}
 
 	/*

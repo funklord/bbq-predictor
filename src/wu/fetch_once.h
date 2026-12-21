@@ -45,7 +45,7 @@ class bbq_history;
  * without this file knowing the publisher exists, which keeps the
  * Android build, where nothing publishes, free of it.
  */
-using bbq_after_round = std::function<int(const bbq_composite &, const bbq_history &)>;
+using bbq_after_round = std::function<int(const bbq_composite &, bbq_history &)>;
 
 /*
  * What a round cost and found, for a caller that schedules rounds against

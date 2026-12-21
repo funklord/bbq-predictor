@@ -2224,9 +2224,9 @@ void bbq_wu_feed::months_done(const std::vector<bbq_server_result> &results) {
 
 		/*
 		 * Stored per provider, so each row keeps who reported it. Held only
-		 * once every row is in the archive: a month marked held is never
-		 * asked for again, and a past month never changes on the server,
-		 * so marking one the archive refused lost its rows for good.
+		 * once every row is in the archive: a month marked held is asked
+		 * for again only when it changes on the server, which a past one
+		 * seldom does, so marking one the archive refused lost its rows.
 		 */
 		size_t start = 0;
 		size_t stored = 0;

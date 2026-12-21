@@ -175,7 +175,7 @@ int run_sweep(const QStringList &arguments) {
 	const QString save = bbq_option_value(arguments, QStringLiteral("--save-bands"));
 	bbq_fetch_options options;
 	options.history_path = bbq_option_value(arguments, QStringLiteral("--history-path"));
-	options.after_round = [&](const bbq_composite &composite, const bbq_history &) {
+	options.after_round = [&](const bbq_composite &composite, bbq_history &) {
 		const qint64 about = QDateTime::currentSecsSinceEpoch();
 		if (!save.isEmpty()) {
 			QString why;
@@ -456,7 +456,7 @@ int main(int argc, char *argv[]) {
 			 * does, since a partial round still moves the picture.
 			 */
 			options.after_round = [&watched](const bbq_composite &composite,
-			                                 const bbq_history &history) {
+			                                 bbq_history &history) {
 				bbq_write_widget_picture_from(composite, history, watched);
 				return 0;
 			};

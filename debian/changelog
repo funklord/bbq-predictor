@@ -1,3 +1,10 @@
+bbq-predictor (0.84-001) unstable; urgency=medium
+
+  * The server publishes a past month again when a day in it was fetched
+    again, so that the applets get its tenths.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Mon, 21 Dec 2026 21:24:06 +0100
+
 bbq-predictor (0.84) unstable; urgency=medium
 
   * Drag the graph into the past and the days it shows are fetched, back to

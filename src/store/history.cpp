@@ -719,7 +719,8 @@ bool bbq_history::set_state_value(const QString &name, const QByteArray &value) 
 	query.prepare(QStringLiteral(
 	        "INSERT OR REPLACE INTO server_state (name, value) VALUES (?, ?)"));
 	query.addBindValue(name);
-	query.addBindValue(value);
+	/* A null array would go in as NULL, which the column refuses. */
+	query.addBindValue(value.isNull() ? QByteArray("") : value);
 	if (!query.exec()) {
 		m_last_error = query.lastError().text();
 		return false;
@@ -1705,13 +1706,16 @@ bbq_history::observation_months(const QString &station) const {
 	}
 
 	/*
-	 * Grouped by UTC month in SQL, so the whole archive is summarised by
-	 * the primary key's index without a row leaving the database.
+	 * Grouped by UTC month in SQL, so the whole archive is summarised
+	 * without a row leaving the database. The totals cost half as much
+	 * again as the times alone, which could not see a day fetched again in
+	 * tenths (sec 15.12.4).
 	 */
 	QSqlQuery query(QSqlDatabase::database(m_connection));
 	query.prepare(QStringLiteral(
 	        "SELECT strftime('%s', valid_utc, 'unixepoch', 'start of month'), "
-	        "COUNT(*), MIN(valid_utc), MAX(valid_utc) FROM observation "
+	        "COUNT(*), MIN(valid_utc), MAX(valid_utc), TOTAL(temperature), "
+	        "TOTAL(precip_rate), TOTAL(wind_kph), TOTAL(duration_s) FROM observation "
 	        "WHERE station = ? GROUP BY 1 ORDER BY 1"));
 	query.addBindValue(station);
 
@@ -1726,6 +1730,9 @@ bbq_history::observation_months(const QString &station) const {
 		month.rows = query.value(1).toInt();
 		month.first_utc = query.value(2).toLongLong();
 		month.last_utc = query.value(3).toLongLong();
+		for (int column = 4; column < 8; ++column) {
+			month.totals += QByteArray::number(query.value(column).toDouble(), 'g', 12) + '/';
+		}
 		months.push_back(month);
 	}
 	return months;
