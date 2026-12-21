@@ -418,6 +418,13 @@ private:
 	 * again: where the station was down, nothing will come.
 	 */
 	QDate missing_day(const QString &station, qint64 now_utc = 0) const;
+
+	/*
+	 * The newest day in view that the watched station's archive lacks, no
+	 * further than a year back, or none: also before the first day held,
+	 * where missing_day() does not go (sec 12.13.5).
+	 */
+	QDate day_wanted_in_view(qint64 now_utc = 0) const;
 	void note_day_filled(const QString &station, const QDate &day);
 
 	/*
@@ -469,6 +476,10 @@ private:
 	void queue_pinned(qint64 now_utc);
 	void dispatch_pinned();
 	void attempt_fill(qint64 now_utc);
+	void attempt_view_fill();
+	void ask_for_day(const QString &station, const QDate &day);
+	bool day_wanted(const QString &station, const QDate &day, const QTimeZone &zone,
+	                const QList<QByteArray> &asked) const;
 	void attempt_radar(qint64 now_utc);
 	void attempt_extended(qint64 now_utc);
 	void attempt_regional();
@@ -567,6 +578,10 @@ private:
 	QString m_pinned_in_flight;
 	QDate m_pinned_day;
 	qint64 m_fill_attempted = 0;
+
+	/* Runs from the last movement of the view to asking for its days. */
+	class QTimer *m_view_rest = nullptr;
+	qint64 m_view_fill_failed = 0;
 	QHash<QString, qint64> m_pinned_attempted;
 	qint64 m_radar_attempted = 0;
 	qint64 m_extended_attempted = 0;

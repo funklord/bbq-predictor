@@ -6086,6 +6086,31 @@ the program does not cost 366 requests.
 nothing to send. A request that failed is not an answer and is made again.
 None of it reaches the status line.
 
+#### 12.13.5 And the days the graph is dragged to {#view-days}
+
+Status:  settled 2026-12-21
+Decides: view-days
+
+The graph can be dragged into the past, and for a station chosen this week
+there was none: missing days are looked for from the first observation held
+on, and Weather Underground's year before that was never asked for. Once the
+view has been still for half a second, the days in it that are missing are
+asked for, newest first, one at a time while they are in view, and each is
+drawn as it comes.
+
+- **Somebody looked there, so it costs what they looked at**: nothing where
+  the view shows more than 15 days, which zooming out to a year would make a
+  request for each of, and nothing beyond a year back.
+- **From Weather Underground also for a station vibes.se serves.** The
+  server's history begins where it first heard of the station, so it is no
+  answer to the days before; the rest is still the server's (sec 15.12).
+- The days between are then filled as any others are (above), so the
+  station's history has no hole in it.
+
+Seen 2026-12-21 on scratch archives: three days of ILUND86 before the
+server's first, of ITYRESTY3 40 days back and of KNYNEWYO1552 200 days back,
+216 to 288 readings each, drawn as they came.
+
 ### 12.14 A sensor that never moves is not a measurement
 
 With observations finally arriving (sec 12.13), the first real

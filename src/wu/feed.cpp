@@ -132,6 +132,15 @@ const int fill_freshness_s = 10 * 60;
 const int fill_days = 366;
 
 /*
+ * The days somebody drags the graph to (sec 12.13.5): once it has been still
+ * for this long, and only where it shows days and not a season, which would
+ * be a request for each day of it. Failed, they are left for ten minutes.
+ */
+const int view_rest_ms = 500;
+const qint64 view_fill_span_s = 15 * 24 * 3600;
+const int view_fill_retry_s = 10 * 60;
+
+/*
  * How far a fix must land from the last discovery before the station
  * list can have changed (sec 15.7.4).
  *
@@ -497,10 +506,19 @@ bbq_wu_feed::bbq_wu_feed(QObject *parent) : QObject(parent) {
 					        m_history.record_observations(whose, measured));
 				}
 				note_day_filled(whose, m_pinned_day);
+
+				/* On the graph now, where it is what is looked at. */
+				if (whose == m_station_id && !measured.is_empty()) {
+					load_observations();
+					emit updated();
+				}
 			}
 
 			finish_one();
 			dispatch_pinned();
+			if (m_view_rest != nullptr) {
+				m_view_rest->start(0);
+			}
 			return;
 		}
 
@@ -607,6 +625,7 @@ bbq_wu_feed::bbq_wu_feed(QObject *parent) : QObject(parent) {
 		 */
 		if (product == bbq_wu_product::observed_pinned) {
 			m_pinned_in_flight.clear();
+			m_view_fill_failed = QDateTime::currentSecsSinceEpoch();
 			finish_one();
 			dispatch_pinned();
 			return;
@@ -1325,17 +1344,72 @@ void bbq_wu_feed::attempt_fill(qint64 now_utc) {
 	}
 	for (const QString &station : stations) {
 		const QDate day = station.isEmpty() ? QDate() : missing_day(station, now_utc);
-		if (!day.isValid()) {
-			continue;
+		if (day.isValid()) {
+			ask_for_day(station, day);
+			return;
 		}
-		qInfo("bbq-predictor: asking for %s of %s, which the archive lacks",
-		      qUtf8Printable(day.toString(Qt::ISODate)), qUtf8Printable(station));
-		m_pinned_in_flight = station;
-		m_pinned_day = day;
-		++m_outstanding;
-		m_client->fetch_observed_pinned(station, day.toString(QStringLiteral("yyyyMMdd")));
+	}
+}
+
+void bbq_wu_feed::ask_for_day(const QString &station, const QDate &day) {
+	qInfo("bbq-predictor: asking for %s of %s, which the archive lacks",
+	      qUtf8Printable(day.toString(Qt::ISODate)), qUtf8Printable(station));
+	m_pinned_in_flight = station;
+	m_pinned_day = day;
+	++m_outstanding;
+	m_client->fetch_observed_pinned(station, day.toString(QStringLiteral("yyyyMMdd")));
+}
+
+/*
+ * One at a time, the next when this one is in, for as long as the view stays
+ * where it wants them. From the provider for a station vibes.se serves as
+ * well: the server's own history ends where it first heard of the station.
+ */
+void bbq_wu_feed::attempt_view_fill() {
+	const qint64 now = QDateTime::currentSecsSinceEpoch();
+	if (m_timer == nullptr || !m_timer->isActive() ||
+	    !overdue(m_view_fill_failed, view_fill_retry_s, now)) {
 		return;
 	}
+	const QDate day = day_wanted_in_view(now);
+	if (!day.isValid()) {
+		return;
+	}
+	if (m_outstanding > 0 || !m_pinned_in_flight.isEmpty()) {
+		m_view_rest->start(2000);
+		return;
+	}
+	ask_for_day(m_station_id, day);
+}
+
+QDate bbq_wu_feed::day_wanted_in_view(qint64 now_utc) const {
+	if (m_station_id.isEmpty() || !m_history.is_open() || m_view_to <= m_view_from ||
+	    m_view_to - m_view_from > view_fill_span_s) {
+		return QDate();
+	}
+	const QTimeZone zone = station_zone(m_station_id);
+	const QDate yesterday = station_yesterday(m_station_id, now_utc);
+	const QDate first = qMax(QDateTime::fromSecsSinceEpoch(m_view_from, zone).date(),
+	                         yesterday.addDays(-fill_days));
+	const QDate last = qMin(QDateTime::fromSecsSinceEpoch(m_view_to, zone).date(),
+	                        yesterday.addDays(-1));
+	const QList<QByteArray> asked =
+	        m_history.state_value(QStringLiteral("filled/") + m_station_id).split(',');
+	for (QDate day = last; day >= first; day = day.addDays(-1)) {
+		if (day_wanted(m_station_id, day, zone, asked)) {
+			return day;
+		}
+	}
+	return QDate();
+}
+
+bool bbq_wu_feed::day_wanted(const QString &station, const QDate &day, const QTimeZone &zone,
+                             const QList<QByteArray> &asked) const {
+	const qint64 newest = m_history.newest_observation(
+	        station, day.startOfDay(zone).toSecsSinceEpoch(),
+	        day.addDays(1).startOfDay(zone).toSecsSinceEpoch());
+	const bool whole = newest != 0 && day_short_by(newest, day, zone) <= backfill_short_s;
+	return !whole && !asked.contains(day.toString(QStringLiteral("yyyyMMdd")).toLatin1());
 }
 
 QDate bbq_wu_feed::missing_day(const QString &station, qint64 now_utc) const {
@@ -1352,11 +1426,7 @@ QDate bbq_wu_feed::missing_day(const QString &station, qint64 now_utc) const {
 	        m_history.state_value(QStringLiteral("filled/") + station).split(',');
 
 	for (QDate day = yesterday.addDays(-1); day >= first; day = day.addDays(-1)) {
-		const qint64 newest = m_history.newest_observation(
-		        station, day.startOfDay(zone).toSecsSinceEpoch(),
-		        day.addDays(1).startOfDay(zone).toSecsSinceEpoch());
-		const bool whole = newest != 0 && day_short_by(newest, day, zone) <= backfill_short_s;
-		if (!whole && !asked.contains(day.toString(QStringLiteral("yyyyMMdd")).toLatin1())) {
+		if (day_wanted(station, day, zone, asked)) {
 			return day;
 		}
 	}
@@ -2395,6 +2465,13 @@ bool bbq_wu_feed::open_history(const QString &path) {
 bool bbq_wu_feed::set_view_range(qint64 from_utc, qint64 to_utc) {
 	m_view_from = from_utc;
 	m_view_to = to_utc;
+
+	if (m_view_rest == nullptr) {
+		m_view_rest = new QTimer(this);
+		m_view_rest->setSingleShot(true);
+		connect(m_view_rest, &QTimer::timeout, this, &bbq_wu_feed::attempt_view_fill);
+	}
+	m_view_rest->start(view_rest_ms);
 
 	/*
 	 * Reload only when the view has left what is in memory. This is

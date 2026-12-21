@@ -50,6 +50,7 @@ private slots:
 	void a_day_with_a_hole_in_it_is_still_asked_for();
 	void a_day_ends_at_the_stations_own_midnight();
 	void a_day_missing_from_the_history_is_asked_for_once();
+	void the_days_in_view_are_wanted_before_the_first_held();
 	void the_pinned_queue_is_built_from_that_decision();
 	void initTestCase();
 	void a_fix_that_has_not_moved_does_not_rediscover();
@@ -1103,6 +1104,43 @@ void test_feed::a_day_missing_from_the_history_is_asked_for_once() {
 
 	/* And nothing goes out where nothing is missing. */
 	feed.attempt_fill(QDateTime::currentSecsSinceEpoch());
+	QVERIFY(!feed.is_busy());
+}
+
+void test_feed::the_days_in_view_are_wanted_before_the_first_held() {
+	QTemporaryDir scratch;
+	bbq_wu_feed feed;
+	const QString station = QStringLiteral("ITEST1");
+	feed.set_station(station);
+	QVERIFY(feed.open_history(scratch.filePath(QStringLiteral("h.sqlite"))));
+	const QDate today = QDate::currentDate();
+	const auto ago = [today](int days) { return today.addDays(-days); };
+	const auto look = [&feed, ago](int from, int to) {
+		feed.set_view_range(ago(from).startOfDay().toSecsSinceEpoch() + 3600,
+		                    ago(to).startOfDay().toSecsSinceEpoch() + 3600);
+	};
+	fill_day(feed.history(), station, ago(1), 288);
+	QVERIFY(!feed.missing_day(station).isValid());
+
+	/* Today and yesterday have requests of their own, as tomorrow has none. */
+	look(1, -1);
+	QVERIFY(!feed.day_wanted_in_view().isValid());
+	look(9, 7);
+	QCOMPARE(feed.day_wanted_in_view(), ago(7));
+	fill_day(feed.history(), station, ago(7), 288);
+	QCOMPARE(feed.day_wanted_in_view(), ago(8));
+	feed.note_day_filled(station, ago(8));
+	QCOMPARE(feed.day_wanted_in_view(), ago(9));
+
+	/* A season in view is no request for each day of it. */
+	look(90, 0);
+	QVERIFY(!feed.day_wanted_in_view().isValid());
+	look(400, 395);
+	QVERIFY(!feed.day_wanted_in_view().isValid());
+
+	/* And nothing goes out from a feed that nobody has started. */
+	look(9, 7);
+	feed.attempt_view_fill();
 	QVERIFY(!feed.is_busy());
 }
 

@@ -98,7 +98,7 @@ The other two providers need no key and break no terms:
 
 | Band | Source | Cadence | Reach |
 |---|---|---|---|
-| Observed | a Weather Underground station | ~5 min | one day |
+| Observed | a Weather Underground station | ~5 min | a year back, fetched as you look |
 | Current | that station's latest reading | now | -- |
 | Radar | MET Norway | 5 min | ~2 h |
 | Nowcast | Weather Underground | 15 min | 7 h |
