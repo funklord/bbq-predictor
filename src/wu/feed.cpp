@@ -1405,11 +1405,12 @@ QDate bbq_wu_feed::day_wanted_in_view(qint64 now_utc) const {
 
 bool bbq_wu_feed::day_wanted(const QString &station, const QDate &day, const QTimeZone &zone,
                              const QList<QByteArray> &asked) const {
-	const qint64 newest = m_history.newest_observation(
-	        station, day.startOfDay(zone).toSecsSinceEpoch(),
-	        day.addDays(1).startOfDay(zone).toSecsSinceEpoch());
-	const bool whole = newest != 0 && day_short_by(newest, day, zone) <= backfill_short_s;
-	return !whole && !asked.contains(day.toString(QStringLiteral("yyyyMMdd")).toLatin1());
+	const qint64 from = day.startOfDay(zone).toSecsSinceEpoch();
+	const qint64 to = day.addDays(1).startOfDay(zone).toSecsSinceEpoch();
+	const qint64 newest = m_history.newest_observation(station, from, to);
+	const bool good = newest != 0 && day_short_by(newest, day, zone) <= backfill_short_s &&
+	                  !m_history.is_in_whole_degrees(station, from, to);
+	return !good && !asked.contains(day.toString(QStringLiteral("yyyyMMdd")).toLatin1());
 }
 
 QDate bbq_wu_feed::missing_day(const QString &station, qint64 now_utc) const {

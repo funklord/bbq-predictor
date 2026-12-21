@@ -6086,6 +6086,14 @@ the program does not cost 366 requests.
 nothing to send. A request that failed is not an answer and is made again.
 None of it reaches the status line.
 
+**A whole day in whole degrees is asked for again, once** (2026-12-21). Every
+day archived until tenths were asked for (sec 2.6.5.2) is one, and the
+provider has it in tenths: at least 48 readings and no fraction among them.
+The rows are replaced where they stand, and a whole number never replaces
+the tenths it is the rounding of, or the next copy of a server's month would
+undo it. No score changes, since a forecast is
+scored once.
+
 #### 12.13.5 And the days the graph is dragged to {#view-days}
 
 Status:  settled 2026-12-21

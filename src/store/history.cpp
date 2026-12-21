@@ -950,11 +950,26 @@ int bbq_history::record_observations(const QString &station,
 	QSqlDatabase database = QSqlDatabase::database(m_connection);
 	database.transaction();
 
+	/*
+	 * The newest answer stands, but for a whole number that is the rounding
+	 * of what is held: a server's month from before tenths were asked for
+	 * (sec 12.13.4) says less than the day fetched since.
+	 */
 	QSqlQuery query(database);
 	query.prepare(QStringLiteral(
-	        "INSERT OR REPLACE INTO observation "
+	        "INSERT INTO observation "
 	        "(station, valid_utc, duration_s, temperature, precip_rate, "
-	        "wind_kph, provider) VALUES (?, ?, ?, ?, ?, ?, ?)"));
+	        "wind_kph, provider) VALUES (?, ?, ?, ?, ?, ?, ?) "
+	        "ON CONFLICT (station, valid_utc) DO UPDATE SET "
+	        "duration_s = excluded.duration_s, "
+	        "temperature = CASE WHEN excluded.temperature = ROUND(excluded.temperature) "
+	        "AND ABS(excluded.temperature - temperature) <= 0.5 "
+	        "THEN temperature ELSE excluded.temperature END, "
+	        "precip_rate = excluded.precip_rate, "
+	        "wind_kph = CASE WHEN excluded.wind_kph = ROUND(excluded.wind_kph) "
+	        "AND ABS(excluded.wind_kph - wind_kph) <= 0.5 "
+	        "THEN wind_kph ELSE excluded.wind_kph END, "
+	        "provider = excluded.provider"));
 
 	int stored = 0;
 	for (const bbq_sample &sample : series.samples()) {
@@ -1752,6 +1767,24 @@ qint64 bbq_history::newest_observation(const QString &station, qint64 from,
 	}
 
 	return query.value(0).toLongLong();
+}
+
+bool bbq_history::is_in_whole_degrees(const QString &station, qint64 from, qint64 to) const {
+	if (!m_open) {
+		return false;
+	}
+
+	QSqlQuery query(QSqlDatabase::database(m_connection));
+	query.prepare(QStringLiteral(
+	        "SELECT COUNT(temperature), "
+	        "SUM(ABS(temperature - ROUND(temperature)) > 0.001) FROM observation "
+	        "WHERE station = ? AND valid_utc >= ? AND valid_utc < ?"));
+	query.addBindValue(station);
+	query.addBindValue(from);
+	query.addBindValue(to);
+	/* A few whole readings in a row are only weather. */
+	return query.exec() && query.next() && query.value(0).toInt() >= 48 &&
+	       query.value(1).toInt() == 0;
 }
 
 int bbq_history::whole_degree_observations(const QString &station) const {

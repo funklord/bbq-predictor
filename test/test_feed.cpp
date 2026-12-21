@@ -931,7 +931,7 @@ void test_feed::a_station_that_stops_reporting_is_named() {
  * returned (sec 12.13.1) and leaves the day seventeen hours short.
  */
 static void fill_day(bbq_history &store, const QString &station,
-                     const QDate &day, int rows) {
+                     const QDate &day, int rows, double temperature = 15.3) {
 	const qint64 begins = QDateTime(day, QTime(0, 0)).toSecsSinceEpoch();
 
 	std::vector<bbq_sample> samples;
@@ -939,7 +939,7 @@ static void fill_day(bbq_history &store, const QString &station,
 		bbq_sample sample;
 		sample.start_utc = begins + i * 300;
 		sample.duration_s = 300;
-		sample.temperature = 15.0;
+		sample.temperature = temperature;
 		samples.push_back(sample);
 	}
 
@@ -1097,6 +1097,23 @@ void test_feed::a_day_missing_from_the_history_is_asked_for_once() {
 	QCOMPARE(feed.missing_day(station), ago(5));
 	feed.note_day_filled(station, ago(5));
 	QVERIFY(!feed.missing_day(station).isValid());
+
+	/* Whole days in whole degrees are wanted in tenths, once as well. */
+	const QString coarse = QStringLiteral("ITEST3");
+	fill_day(feed.history(), coarse, ago(3), 288, 15.0);
+	fill_day(feed.history(), coarse, ago(2), 288);
+	QCOMPARE(feed.missing_day(coarse), ago(3));
+	fill_day(feed.history(), coarse, ago(3), 288);
+	QVERIFY(!feed.missing_day(coarse).isValid());
+
+	/* A server's older copy does not take the tenths away; a value that is
+	 * another one does. */
+	fill_day(feed.history(), coarse, ago(3), 288, 15.0);
+	QVERIFY(!feed.missing_day(coarse).isValid());
+	const qint64 then = QDateTime(ago(3), QTime(0, 0)).toSecsSinceEpoch();
+	QCOMPARE(*feed.history().observations(coarse, then, then + 600).samples().front().temperature, 15.3);
+	fill_day(feed.history(), coarse, ago(3), 288, 17.0);
+	QCOMPARE(*feed.history().observations(coarse, then, then + 600).samples().front().temperature, 17.0);
 
 	/* Whole again for another, whose days are its own. */
 	fill_day(feed.history(), QStringLiteral("ITEST2"), ago(5), 288);

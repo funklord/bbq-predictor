@@ -426,6 +426,13 @@ public:
 	bool set_state_value(const QString &name, const QByteArray &value);
 
 	/*
+	 * Whether a stretch was archived in whole degrees, as every one was
+	 * until tenths were asked for (sec 2.6.5.2): many readings and not a
+	 * fraction among them. The provider still has it in tenths.
+	 */
+	bool is_in_whole_degrees(const QString &station, qint64 from, qint64 to) const;
+
+	/*
 	 * The newest observation for `station` inside [from, to), or 0 when
 	 * the store holds none in that window.
 	 *
