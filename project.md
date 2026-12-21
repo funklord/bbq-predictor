@@ -3128,8 +3128,12 @@ the curves. At b72874b (2026-12-17), 120 by 36, where the terminal names no
 ground: the rain and its chance are gone, the ribbon of bands is gone, and
 labels are cut -- `9 C` for 29 C, `bias-co`, `EST`. What a cell can show is a
 choice about the weather, the chance as an outline, the windows as a rule
-under the plot, and those choices are in `bbq_text_graph`. Worth another
-look only if qtty says those three are mended.
+under the plot, and those choices are in `bbq_text_graph`. Those three
+were mended in 5b19d47, and at c2fcd16 (2026-12-21) nothing is cut and the
+rain, the chance and the ribbon are all there. Ours stays all the same:
+the rain is a body and not a second outline crossing the chance's, the
+temperature is the brightest thing in the picture and not a dark red, and
+the hours stand under the ribbon, where the painted one's print over it.
 
 ### 4.4.1 What the terminal's own ground decides
 
