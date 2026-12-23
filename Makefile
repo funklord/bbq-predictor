@@ -39,6 +39,8 @@
 #                        manual page under PREFIX
 #   make check-boot   -- boot the server package under sysvinit and
 #                        OpenRC in hull vms (KVM, hull)
+#   make check-android-accessibility -- the app on an API 29 hull phone
+#                        with an accessibility client (KVM, hull)
 #   make deb          -- a Debian package: the applet, a systemd timer
 #                        that fetches on its own clock, and the
 #                        bbq-predictor account it runs as. Lands in
@@ -1155,6 +1157,21 @@ check-boot:
 			grep -v emulated $(BUILD_DIR)/boot/$$init.log >&2; exit 1; }; \
 	done
 
+# The x86_64 app on a hull API 29 phone with an accessibility client
+# connected, its controls touched and scrolled (project.md sec 10.7.1):
+# fails if it asks for the API 33 RangeInfo constructor, or dies. Not part
+# of check: it needs hull, KVM and `hull android fetch 29`, and takes
+# about five minutes. Terminates: test/android/accessibility.sh bounds
+# every wait and stops its phone on exit.
+check-android-accessibility: ANDROID_ABI = x86_64
+check-android-accessibility:
+	@command -v $(HULL) >/dev/null 2>&1 || { \
+		echo "check-android-accessibility: $(HULL) is not on PATH; install the hull package" >&2; \
+		exit 1; }
+	$(MAKE) --no-print-directory android ANDROID_ABI=x86_64
+	TMPDIR=$(BUILD_DIR) HULL=$(HULL) ADB=$(ANDROID_ADB) APP_ID=$(APP_ID) \
+		sh test/android/accessibility.sh $(ANDROID_ARTIFACT)
+
 #
 # -nc, so the build is not cleaned first: dpkg-buildpackage's clean ran
 # this Makefile's distclean, and every package rebuilt the whole tree --
@@ -1366,4 +1383,4 @@ FORCE:
         submodules check-publish-libraries check-depends check-android-compile \
         android android-aab android-update android-update-sign android-update-source \
         android-release-key android-publish-key check-update \
-        deb-daedalus deb-clean check-boot install install-applet install-server uninstall clean veryclean distclean help
+        deb-daedalus deb-clean check-boot check-android-accessibility install install-applet install-server uninstall clean veryclean distclean help

@@ -4045,9 +4045,10 @@ anything.
   slider in its controls, and did not abort. That is weaker than it
   sounds: `uiautomator` saw only three of the app's nodes, under
   TalkBack too, so whether Qt built the slider's node then is not
-  shown. **Still open:** the accessibility factory that should make a
-  slider safe on API 29 is tested as a mechanism and unverified on a
-  device. It needs the Note 9 with any accessibility service running
+  shown. The accessibility factory that makes a slider and a scroll bar
+  safe on API 29 is tested on a hull API 29 phone since 2026-12-23,
+  watched to fail without it (sec 10.7.1); only Samsung's own framework
+  is left to the Note 9
 - ~~**The fetching server of sec 15**~~, proposed 2026-08-31 as a
   design. Built: the publisher, the daemon and the client's server
   path are secs 15.12 to 15.16. The publisher's public key is built in
@@ -4363,6 +4364,36 @@ is there, private, and JNI calls it all the same. The framework Samsung
 ships on the Note 9 lacks it. What would close it is an accessibility
 service running for two minutes on that phone while the station list is
 opened.
+
+#### 10.7.1 The Android half, on a hull API 29 phone
+
+**Tested since 2026-12-23**, and the paragraph above is right about the
+mechanism and wrong about the emulator. On hull's `android:29/google_apis`
+image the constructor is private, and Android's hidden-API policy refuses
+it to an app targeting SDK 36: `Accessing hidden method
+...RangeInfo;-><init>(IFFF)V (greylist-max-o, JNI, denied)`, then the
+same `NoSuchMethodError` the Note 9 gave. What was measured on
+2026-12-11 was not recorded closely enough to say what differed.
+
+`make check-android-accessibility` boots the phone, installs the x86_64
+app, connects a UiAutomation client (`uiautomator events`), which the
+image's absence of any accessibility service makes the stand-in --
+to Qt it is the same, an enabled `AccessibilityManager` -- and touches
+the graph, opens the Interpolation list and picks from it, scrolls the
+controls, opens the station list, and waits two minutes. It fails if
+the app asks for the constructor or its process changes. Where it taps
+comes from the window's own accessibility nodes, so a run in which Qt
+built none fails rather than passing unasked.
+
+**Watched to fail**: the same steps with `installFactory` taken out
+aborted the app at 08:42:36.865, 85 ms after the refusal. With the
+factory, two runs by hand and the target's own kept the same process
+and never asked. What is still the Note 9's alone is Samsung's
+framework; the fault is Android's and Qt's, and is reached here.
+
+The API 29 drop-down for the steadiness control stays: with the factory
+a slider would no longer abort, but TalkBack would read it without its
+value, where the drop-down's entries say "Steady", "Firm".
 
 This is a workaround for somebody else's defect and should be removed
 when Qt carries the version guard. It is written as a platform
