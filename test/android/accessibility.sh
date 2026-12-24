@@ -1,10 +1,10 @@
 #!/bin/sh
-# The app on Android 10 with an accessibility client connected
-# (project.md sec 10.7): Qt's bridge builds a RangeInfo for any widget
-# with a value range, with a constructor Android has public only from API 30,
-# and leaves the exception pending, so the next JNI call aborts. The
-# factory, qtkit_value_guard, hands sliders and scroll bars to
-# Qt without a value, so the node is never asked for.
+# The app on Android 10 with an accessibility client connected and its
+# steadiness slider dragged (project.md sec 10.7): Qt's bridge builds a
+# RangeInfo for any widget with a value range, with a constructor Android
+# has public only from API 30, and leaves the exception pending, so the
+# next JNI call aborts. qtkit_value_guard hands sliders and scroll bars
+# to Qt without a value, so the node is never asked for.
 #
 #   test/android/accessibility.sh APK
 #
@@ -101,7 +101,10 @@ centre() {
 graph=$(centre "Forecast graph")
 interpolation=$(centre "Default (Akima), Interpolation")
 station=$(centre "Station:, Station")
-[ -n "$graph" ] && [ -n "$interpolation" ] && [ -n "$station" ] ||
+# The steadiness slider, the widget the fault was first met in, said by
+# its name and, through the guard, its value in words.
+slider=$(centre "Steady scale")
+[ -n "$graph" ] && [ -n "$interpolation" ] && [ -n "$station" ] && [ -n "$slider" ] ||
 	fail "the window's nodes were not found: is Qt's accessibility bridge building them?"
 
 tap() {
@@ -114,6 +117,8 @@ timeout 200 "$ADB" -s "$serial" shell uiautomator events >/dev/null 2>&1 &
 client=$!
 sleep 5
 set -- $graph; tap "$1" "$2"
+set -- $slider
+"$ADB" -s "$serial" shell input swipe $(($1 - 60)) "$2" $(($1 + 60)) "$2" 400; sleep 3
 set -- $interpolation; tap "$1" "$2"; tap "$1" $(($2 - 270))
 set -- $interpolation
 "$ADB" -s "$serial" shell input swipe "$1" "$2" "$1" $(($2 - 500)) 400; sleep 3

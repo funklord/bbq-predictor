@@ -7,10 +7,6 @@
 
 #include <QGuiApplication>
 
-#ifdef Q_OS_ANDROID
-#include <QJniObject>
-#endif
-
 #include <QAccessible>
 #include <QKeyEvent>
 #include <QTimer>
@@ -56,26 +52,6 @@
 #include "wu/feed.h"
 
 namespace {
-
-/*
- * Whether a QSlider would abort this process (sec 11.6).
- *
- * True only on Android before API 33, where Qt's accessibility bridge
- * builds a RangeInfo with a constructor that does not exist yet and
- * leaves the JNI exception pending, so the next JNI call aborts.
- * Everywhere else -- desktop, and any Android new enough to carry that
- * constructor -- a slider is safe and is the better control for a
- * continuous value.
- */
-bool bbq_slider_aborts_here() {
-#ifdef Q_OS_ANDROID
-	const int sdk = QJniObject::getStaticField<jint>(
-	        "android/os/Build$VERSION", "SDK_INT");
-	return sdk < 33;
-#else
-	return false;
-#endif
-}
 
 /* "30 min", "1 h": what the rounding drop-down calls a duration. */
 QString bbq_smoothing_name(int seconds) {
@@ -430,62 +406,17 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 	 * against, a narrow one wants the detail back, and where between
 	 * those is a matter of what somebody is looking for.
 	 *
-	 * EXCEPT WHERE A SLIDER ABORTS THE PROGRAM (sec 11.6). Asked of the
-	 * RUNTIME rather than the compiler: this was `#ifdef Q_OS_ANDROID`,
-	 * which is wrong by one word, because the fault belongs to the API
-	 * LEVEL and not to Android. On SDK 33 and later the constructor
-	 * exists, the abort cannot happen, and the slider comes back.
-	 * Qt's accessibility bridge builds a RangeInfo for any widget with a
-	 * value, using a constructor that does not exist before API 33, and
-	 * does not clear the JNI exception that raises -- so the next JNI
-	 * call aborts the process. A drop-down carries no value range, so
-	 * the node is never built and the fault cannot occur. The setting is
-	 * the same number either way; only the way of choosing it differs.
+	 * On Android too (sec 10.7): before Android 11 Qt's bridge would end
+	 * the program as it told a screen reader the slider's value, and
+	 * qtkit's value guard, which turns itself on there, says it in words
+	 * instead. Until 2026-12-24 a drop-down stood in for it below API 33.
 	 */
 	QWidget *steadiness = nullptr;
 	QWidget *steadiness_item = nullptr;
 	const std::optional<int> chosen_steadiness = bbq_settings::scale_steadiness();
 	m_graph->set_scale_steadiness(chosen_steadiness.value_or(bbq_default_scale_steadiness));
 
-	if (bbq_slider_aborts_here()) {
-		QComboBox *steadiness_box = new qtkit_combo_box(this);
-		steadiness_box->addItem(tr("Default (Steady)"), QVariant());
-		steadiness_box->addItem(tr("Off"), 0);
-		steadiness_box->addItem(tr("Slight"), 25);
-		steadiness_box->addItem(tr("Steady"), 60);
-		steadiness_box->addItem(tr("Firm"), 100);
-
-		/*
-		 * Nearest rather than exact, because the stored value may have come
-		 * from a desktop slider that can express anything in between, and a
-		 * phone that silently reset it to Off would be worse than one that
-		 * rounds. Only a chosen value is matched; following stays on
-		 * Default.
-		 */
-		if (chosen_steadiness) {
-			int nearest = 1;
-			for (int i = 1; i < steadiness_box->count(); ++i) {
-				const int candidate = steadiness_box->itemData(i).toInt();
-				const int best = steadiness_box->itemData(nearest).toInt();
-				if (qAbs(candidate - *chosen_steadiness) < qAbs(best - *chosen_steadiness)) {
-					nearest = i;
-				}
-			}
-			steadiness_box->setCurrentIndex(nearest);
-		}
-
-		connect(steadiness_box, &QComboBox::currentIndexChanged, this,
-		        [this, steadiness_box](int) {
-			const QVariant data = steadiness_box->currentData();
-			const std::optional<int> value =
-			        data.isValid() ? std::optional<int>(data.toInt()) : std::nullopt;
-			bbq_settings::set_scale_steadiness(value);
-			m_graph->set_scale_steadiness(value.value_or(bbq_default_scale_steadiness));
-		});
-
-		steadiness = steadiness_box;
-		steadiness_item = steadiness_box;
-	} else {
+	{
 		QSlider *steadiness_slider = new QSlider(Qt::Horizontal, this);
 		steadiness_slider->setRange(0, 100);
 		steadiness_slider->setMinimumWidth(80);

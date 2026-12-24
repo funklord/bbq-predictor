@@ -4039,8 +4039,9 @@ anything.
   is cleared; the entry is struck rather than deleted because the floor
   is Qt's and will move again
 - **The steadiness slider on Android: back from API 33 up since
-  44ff211** (2026-09-03), so the Fold (API 35) has it and the Note 9
-  (API 29) keeps the drop-down that stops the abort of sec 11.6. On the
+  44ff211** (2026-09-03), so the Fold (API 35) has it, and on every
+  phone since 2026-12-24, the Note 9 (API 29) included, under qtkit's
+  guard (sec 10.7.1). On the
   Fold, 2026-10-29, the app started and ran with TalkBack on and the
   slider in its controls, and did not abort. That is weaker than it
   sounds: `uiautomator` saw only three of the app's nodes, under
@@ -4329,7 +4330,9 @@ Qt version-gates other calls in the same function
 Untouched, the program runs perfectly, which is exactly why every
 earlier device check passed: nothing had ever tapped the screen.
 
-**On Android the control is a drop-down instead.** A combo box carries
+**On Android the control was a drop-down instead**, below API 33 until
+2026-12-24, when qtkit's guard (below) made the slider safe there and
+said its value in words; the slider is on every phone since. A combo box carries
 no value range, so the node is never built and the fault cannot occur.
 The setting is the same number either way -- Off, Slight, Steady, Firm
 against 0, 25, 60, 100 -- and the desktop keeps the slider, because the
@@ -4396,9 +4399,11 @@ factory, two runs by hand and the target's own kept the same process
 and never asked. What is still the Note 9's alone is Samsung's
 framework; the fault is Android's and Qt's, and is reached here.
 
-The API 29 drop-down for the steadiness control stays: with the factory
-a slider would no longer abort, but TalkBack would read it without its
-value, where the drop-down's entries say "Steady", "Firm".
+The API 29 drop-down for the steadiness control stayed at first, as
+TalkBack would have read a guarded slider without its value. qtkit's
+guard says the value in words, so the slider came back below API 33 on
+2026-12-24, and the check drags it before the rest; the drop-down added
+no safety, since every list's scroll bar meets the same fault.
 
 This is a workaround for somebody else's defect, qtkit's now, and goes
 when Qt carries the version guard. It is written as a platform
