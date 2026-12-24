@@ -3695,6 +3695,14 @@ Measured 2026-11-26 in a scratch clone:
   veryclean's last recipe line and took that `rm -f` of the binaries with
   it, and this check is what caught it.
 
+**And it builds in parallel** (2026-12-24). dh hands `parallel=N` only to
+the `dh_auto_*` steps it runs itself, and ours are overrides calling
+`$(MAKE)`, so every package was built one file at a time. Nothing
+showed it while the machine was idle; for 0.85, at a load of 156, the
+build ran past an hour and was stopped. `make deb` passes `-J$(DEB_JOBS)`
+(16), and `debian/rules` hands dpkg's `DEB_BUILD_OPTION_PARALLEL` to both
+of its makes as `-j`.
+
 ## 6. Style
 
 Three rules -- `snake_case`, tabs to indent and spaces to align,

@@ -2,6 +2,13 @@
 
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 
+# DEB_BUILD_OPTIONS' parallel=N, for the $(MAKE) of each override: dh
+# hands it only to the dh_auto_* it runs itself, so without this the
+# package built one file at a time -- over an hour for 0.85, at a load
+# of 156 (project.md sec 5.5).
+include /usr/share/dpkg/buildopts.mk
+JOBS = $(DEB_BUILD_OPTION_PARALLEL:%=-j%)
+
 %:
 	dh $@
 
@@ -33,7 +40,7 @@ BUILD_ENV = BUILD_DIR=$(DEB_BUILD_DIR) \
             DEBUG_INFO=1 SERVER_ONLY=$(SERVER_ONLY)
 
 override_dh_auto_build:
-	$(BUILD_ENV) $(MAKE)
+	$(BUILD_ENV) $(MAKE) $(JOBS)
 
 # PREFIX is /usr/local by default, which is right for a hand-built copy
 # and wrong for a package. Into debian/tmp, because two packages now take
@@ -41,7 +48,7 @@ override_dh_auto_build:
 # The suite dh runs, told which half was built.
 override_dh_auto_test:
 ifeq ($(filter nocheck,$(DEB_BUILD_OPTIONS)),)
-	$(BUILD_ENV) $(MAKE) test
+	$(BUILD_ENV) $(MAKE) $(JOBS) test
 endif
 
 override_dh_auto_install:

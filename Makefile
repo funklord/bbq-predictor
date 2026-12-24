@@ -409,6 +409,8 @@ $(FLAGS_RECORDS): FORCE
 # BUILD_DIR=$(DEB_BUILD_DIR)), so that `make` and `make deb` never
 # rebuild each other's objects for the change of flags.
 DEB_BUILD_DIR ?= build-deb
+# Jobs for the package build, handed to debian/rules as parallel=N.
+DEB_JOBS ?= 16
 
 $(BUILD_DIR)/Makefile: bbq-predictor.pro core.pri $(BUILD_DIR)/qmake.args \
                        $(BUILD_DIR)/flags.source | submodules
@@ -1190,7 +1192,7 @@ deb:
 	@# build after VERSION moves stops at "dpkg-genchanges: cannot fstat".
 	rm -f debian/debhelper-build-stamp debian/files
 	rm -rf debian/.debhelper
-	DEB_BUILD_DIR=$(DEB_BUILD_DIR) dpkg-buildpackage -b -us -uc -nc
+	DEB_BUILD_DIR=$(DEB_BUILD_DIR) dpkg-buildpackage -b -us -uc -nc -J$(DEB_JOBS)
 	mkdir -p '$(DEB_DIR)'
 	@# The last version's packages, by this project's names, once this
 	@# build has succeeded: left beside the new ones, `apt-get install
