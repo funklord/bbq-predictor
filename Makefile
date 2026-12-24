@@ -45,6 +45,8 @@
 #                        that fetches on its own clock, and the
 #                        bbq-predictor account it runs as. Lands in
 #                        $(DEB_DIR). Runs the suite on the way through
+#   make deb-install-check -- the packages installed by emerge and apt in
+#                        throwaway hull machines (host-test)
 #   make uninstall    -- remove what install put there
 #   make clean        -- remove compilation intermediates only; the built
 #                        binary is left in place, so `make install` stays
@@ -1224,6 +1226,28 @@ deb:
 		exit 1; \
 	fi
 
+# The packages installed where a user would install them, before debrepo
+# is given them (holder, 2026-12-23: testing on a spare machine "is a
+# mistake", hull being for exactly this). `host-test` puts the four into
+# a throwaway Devuan machine with debrepo as its source -- by emerge and
+# by apt, two machines at once -- and passes only where both installs
+# held, `dpkg --audit` is silent, each package is at its file's version
+# and the programs say this version. The daemon names no version, so
+# its usage line stands for "it runs". debrepo add takes only what
+# passed. `host-test` is debrepo-client's (0.11 on); HOST_TEST= names
+# another.
+HOST_TEST ?= host-test
+deb-install-check: deb
+	@command -v '$(HOST_TEST)' >/dev/null 2>&1 || { \
+		echo "deb-install-check: no $(HOST_TEST); install debrepo-client 0.11 or later, or give HOST_TEST=" >&2; exit 1; }
+	@'$(HOST_TEST)' '$(DEB_DIR)'/bbq-predictor_$(VERSION)_amd64.deb \
+		'$(DEB_DIR)'/bbq-predictor-dbgsym_$(VERSION)_amd64.deb \
+		'$(DEB_DIR)'/bbq-predictor-server_$(VERSION)_amd64.deb \
+		'$(DEB_DIR)'/bbq-predictor-server-dbgsym_$(VERSION)_amd64.deb -- \
+		"bbq-predictor --version | head -1 | grep -qx 'bbq-predictor $(VERSION)' && \
+		 bbq-predictor-publish --version | head -1 | grep -qx 'bbq-predictor-publish $(VERSION)' && \
+		 { bbq-predictor-serve 2>&1 || true; } | grep -q '^usage: bbq-predictor-serve'"
+
 hooks:
 	@if ! command -v git >/dev/null 2>&1; then \
 		echo "hooks: git is not installed, so there is nowhere to install to." >&2; \
@@ -1385,4 +1409,4 @@ FORCE:
         submodules check-publish-libraries check-depends check-android-compile \
         android android-aab android-update android-update-sign android-update-source \
         android-release-key android-publish-key check-update \
-        deb-daedalus deb-clean check-boot check-android-accessibility install install-applet install-server uninstall clean veryclean distclean help
+        deb-daedalus deb-clean deb-install-check check-boot check-android-accessibility install install-applet install-server uninstall clean veryclean distclean help
