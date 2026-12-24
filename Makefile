@@ -612,6 +612,13 @@ android-update-source:
 	python3 tool/update_source.py android android-update $(ANDROID_PACKAGE_SOURCE) \
 	        "$(ANDROID_UPDATE_URL)" $(ANDROID_PUBLISH_PUBLIC)
 
+# Jobs for the Android compile, where make was given none: a bare `make
+# check-android-accessibility` compiled one file at a time and was
+# stopped at 40 minutes, at a load of 156, where -j16 built in about
+# eight (2026-12-24). A -j of the caller's own is left to it.
+ANDROID_JOBS ?= 16
+ANDROID_JOBS_FLAG = $(if $(filter -j%,$(MAKEFLAGS)),,-j$(ANDROID_JOBS))
+
 android: android-fresh $(if $(ANDROID_UPDATE_URL),android-update-source) $(ANDROID_BUILD_DIR)/Makefile
 	#
 	# android-fresh removes the APK Gradle left last time: Gradle reopens
@@ -635,7 +642,7 @@ android: android-fresh $(if $(ANDROID_UPDATE_URL),android-update-source) $(ANDRO
 	# project owns, and the next step refills it.
 	@test -n "$(ANDROID_BUILD_DIR)" || { echo "ANDROID_BUILD_DIR is empty" >&2; exit 1; }
 	rm -rf $(ANDROID_BUILD_DIR)/android-build/libs
-	$(MAKE) -C $(ANDROID_BUILD_DIR) apk_install_target
+	$(MAKE) $(ANDROID_JOBS_FLAG) -C $(ANDROID_BUILD_DIR) apk_install_target
 	$(bbq_android_plugins)
 	$(ANDROID_DEPLOY_QT) \
 	        --input $(ANDROID_BUILD_DIR)/android-$(TARGET)-deployment-settings.json \
@@ -713,7 +720,7 @@ android-aab: $(ANDROID_BUILD_DIR)/Makefile
 		echo "android-aab: Play takes no app that updates itself" >&2; exit 1; fi
 	rm -rf $(ANDROID_BUILD_DIR)/android-build/libs
 	rm -f $(ANDROID_GRADLE_AAB)
-	$(MAKE) -C $(ANDROID_BUILD_DIR) apk_install_target
+	$(MAKE) $(ANDROID_JOBS_FLAG) -C $(ANDROID_BUILD_DIR) apk_install_target
 	$(bbq_android_plugins)
 	@pass=$$(cat "$(ANDROID_KEYSTORE_PASS_FILE)") || exit 1; \
 	QT_ANDROID_KEYSTORE_STORE_PASS="$$pass" QT_ANDROID_KEYSTORE_KEY_PASS="$$pass" \
