@@ -1237,10 +1237,18 @@ void bbq_main_window::set_layout(bbq_layout layout) {
 	 * Ignoring its horizontal hint is what actually stops a sentence
 	 * deciding the width of a graph.
 	 */
-	const QSizePolicy::Policy across =
-	        metrics.stack_controls ? QSizePolicy::Ignored : QSizePolicy::Preferred;
-	m_verdict->setSizePolicy(across, QSizePolicy::Minimum);
-	m_freshness_label->setSizePolicy(across, QSizePolicy::Minimum);
+	/*
+	 * And asked its height at the width it gets, which a new policy
+	 * forgets: QLabel sets that as its text changes, so a line whose
+	 * text came before this had the height of fewer lines than it
+	 * wraps to. At twice the size "Never updated   missing: ..." showed
+	 * a line and a half of three (hull API 36, 2026-12-24).
+	 */
+	QSizePolicy lines(metrics.stack_controls ? QSizePolicy::Ignored : QSizePolicy::Preferred,
+	                  QSizePolicy::Minimum, QSizePolicy::Label);
+	lines.setHeightForWidth(true);
+	m_verdict->setSizePolicy(lines);
+	m_freshness_label->setSizePolicy(lines);
 	m_freshness_label->setAlignment(metrics.stack_controls
 	                                      ? Qt::AlignLeft | Qt::AlignVCenter
 	                                      : Qt::AlignRight | Qt::AlignVCenter);

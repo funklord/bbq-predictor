@@ -1274,6 +1274,12 @@ void test_window::text_twice_the_size_is_cut_nowhere() {
 	QFont large = usual;
 	large.setPixelSize(28);
 	QApplication::setFont(large);
+	/* A phone's: its controls are a finger's height, and taller. */
+	const auto no_devices = qScopeGuard([]() {
+		qtkit_set_touch(false);
+		qtkit_set_finger(-1);
+	});
+	qtkit_set_finger(1);
 
 	bbq_main_window window;
 	window.set_layout(bbq_layout::mobile);
@@ -1306,6 +1312,32 @@ void test_window::text_twice_the_size_is_cut_nowhere() {
 		return past.isEmpty();
 	};
 	QVERIFY2(QTest::qWaitFor(all_inside, 3000), qPrintable(past));
+
+	/*
+	 * The two lines between the graph and the controls wrap, and each is
+	 * given the height of all its lines. A size policy set after the wrap
+	 * dropped the flag that asks a label its height at its width, so at
+	 * twice the size "Never updated   missing: ..." had a line and a half
+	 * of three (hull API 36, 2026-12-24). As the window first made says
+	 * them; the verdict need not wrap.
+	 */
+	QString short_line;
+	const auto all_lines_shown = [&window, &short_line]() {
+		short_line.clear();
+		for (const QLabel *line : {window.m_freshness_label, window.m_verdict}) {
+			const int wanted = line->heightForWidth(line->width());
+			/* Asked something: more than one line, at a width it has. */
+			if (wanted < 2 * line->fontMetrics().height()) {
+				short_line = QStringLiteral("\"%1\" wants %2 px at %3, one line or none")
+				                     .arg(line->text()).arg(wanted).arg(line->width());
+			} else if (line->height() < wanted) {
+				short_line = QStringLiteral("%1 px of %2 for \"%3\"")
+				                     .arg(line->height()).arg(wanted).arg(line->text());
+			}
+		}
+		return short_line.isEmpty();
+	};
+	QVERIFY2(QTest::qWaitFor(all_lines_shown, 3000), qPrintable(short_line));
 
 	std::unique_ptr<QDialog> dialog(window.make_grill_dialog());
 	dialog->show();

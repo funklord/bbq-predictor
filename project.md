@@ -5565,6 +5565,13 @@ the picture is the same to the pixel, in both layouts (compared with
 0.82-003). The controls' second column takes what the first leaves, where
 the fields' own least widths ran past the screen's edge.
 
+**The two lines between the graph and the controls** had the height of
+fewer lines than they wrap to (2026-12-24, hull API 36 at 2.0): a size
+policy set after the wrap dropped the label's height-for-width flag, which
+QLabel sets again only as its text changes. The policy keeps it now, and
+`text_twice_the_size_is_cut_nowhere` has a finger present, as on a phone,
+whose taller controls are what left the line short: 76 of 114 pixels.
+
 **The *Grilling...* dialog** was wider and taller than the screen, its OK past
 the edge. A field goes under its label where both do not fit, and the fields
 scroll between the text and the buttons.
