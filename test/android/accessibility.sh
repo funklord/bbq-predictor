@@ -1,9 +1,9 @@
 #!/bin/sh
 # The app on Android 10 with an accessibility client connected
 # (project.md sec 10.7): Qt's bridge builds a RangeInfo for any widget
-# with a value range, with a constructor Android has only from API 33,
+# with a value range, with a constructor Android has public only from API 30,
 # and leaves the exception pending, so the next JNI call aborts. The
-# factory in src/ui/accessibility.cpp hands sliders and scroll bars to
+# factory, qtkit_value_guard, hands sliders and scroll bars to
 # Qt without a value, so the node is never asked for.
 #
 #   test/android/accessibility.sh APK
@@ -78,7 +78,7 @@ until [ "$("$ADB" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr
 	sleep 3
 done
 sdk=$("$ADB" -s "$serial" shell getprop ro.build.version.sdk | tr -d '\r')
-[ "$sdk" -lt 33 ] || fail "the phone is API $sdk, where the fault cannot happen"
+[ "$sdk" -lt 30 ] || fail "the phone is API $sdk, where the fault cannot happen"
 say "API $sdk at $serial"
 
 "$ADB" -s "$serial" install "$apk" >/dev/null || fail "adb install $apk"
@@ -129,7 +129,7 @@ wait "$client" 2>/dev/null || true
 "$ADB" -s "$serial" logcat -d >"$work/log.txt"
 if grep -q "RangeInfo.*JNI, denied\|NoSuchMethodError.*RangeInfo" "$work/log.txt"; then
 	grep "RangeInfo" "$work/log.txt" | head -3 >&2
-	fail "the app asked for the API 33 RangeInfo constructor"
+	fail "the app asked for the RangeInfo constructor that is hidden before API 30"
 fi
 [ "$after" = "$before" ] || fail "the app was $before and is now '${after}': it died"
 say "passed: the app ran on as $before, and never asked for RangeInfo"

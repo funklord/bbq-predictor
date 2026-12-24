@@ -113,10 +113,8 @@ SOURCES += \
 	src/graph/text_graph.cpp \
 	src/graph/ticks.cpp \
 	src/model/band_file.cpp \
-	src/ui/accessibility.cpp \
 	src/ui/layout.cpp \
 	src/ui/locator.cpp \
-	src/ui/text_size.cpp \
 	src/ui/theme.cpp \
 	src/ui/widget_picture.cpp \
 	src/ui/main_window.cpp \
@@ -130,10 +128,8 @@ HEADERS += \
 	src/graph/text_graph.h \
 	src/graph/ticks.h \
 	src/model/band_file.h \
-	src/ui/accessibility.h \
 	src/ui/layout.h \
 	src/ui/locator.h \
-	src/ui/text_size.h \
 	src/ui/theme.h \
 	src/ui/widget_picture.h \
 	src/ui/main_window.h \

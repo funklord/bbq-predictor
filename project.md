@@ -4046,7 +4046,7 @@ anything.
   sounds: `uiautomator` saw only three of the app's nodes, under
   TalkBack too, so whether Qt built the slider's node then is not
   shown. The accessibility factory that makes a slider and a scroll bar
-  safe on API 29 is tested on a hull API 29 phone since 2026-12-23,
+  safe on API 29, qtkit's since 2026-12-24, is tested on a hull API 29 phone since 2026-12-23,
   watched to fail without it (sec 10.7.1); only Samsung's own framework
   is left to the Note 9
 - ~~**The fetching server of sec 15**~~, proposed 2026-08-31 as a
@@ -4355,9 +4355,14 @@ reach Android; only the number is withheld, and only where it cannot
 be delivered. Everything else is declined, so Qt's own factory answers
 for it and accessibility is otherwise untouched.
 
-The mechanism is tested: `a_slider_reports_no_value_to_accessibility`
-asserts that a slider and a scrollbar come back without a value
-interface and that a label is declined, and it was watched to fail.
+**Since 2026-12-24 the factory is qtkit's** (`qtkit_value_guard`, put
+on by `qtkit_start()`), and ours, `src/ui/accessibility.cpp`, is gone.
+It turns itself on below Android 11, covers spin boxes too, and says the
+value in words in the description, "Steady scale, 40". qtkit measured
+that the constructor is public from API 30, not 33, the fact this
+section had wrong. `a_slider_reports_no_value_to_accessibility` turns
+the guard on as Android 10 does and asserts that a slider and a scroll
+bar come back without a value interface and with the value said.
 **The Android half is not tested**, and cannot be from here. An AOSP API
 29 emulator does not have the fault (measured 2026-12-11): the constructor
 is there, private, and JNI calls it all the same. The framework Samsung
@@ -4385,7 +4390,7 @@ the app asks for the constructor or its process changes. Where it taps
 comes from the window's own accessibility nodes, so a run in which Qt
 built none fails rather than passing unasked.
 
-**Watched to fail**: the same steps with `installFactory` taken out
+**Watched to fail**: the same steps with our `installFactory` taken out
 aborted the app at 08:42:36.865, 85 ms after the refusal. With the
 factory, two runs by hand and the target's own kept the same process
 and never asked. What is still the Note 9's alone is Samsung's
@@ -4395,7 +4400,7 @@ The API 29 drop-down for the steadiness control stays: with the factory
 a slider would no longer abort, but TalkBack would read it without its
 value, where the drop-down's entries say "Steady", "Firm".
 
-This is a workaround for somebody else's defect and should be removed
+This is a workaround for somebody else's defect, qtkit's now, and goes
 when Qt carries the version guard. It is written as a platform
 conditional rather than a layout one for that reason: the fault follows
 the operating system, not the shape of the window.
@@ -5532,8 +5537,8 @@ Status:  settled 2026-12-21
 Decides: text-size
 
 Android's *Font size* is for whoever cannot read the usual one, and Qt does
-not follow it. `bbq_follow_text_size()` does, at the start and as the
-program comes back to the front.
+not follow it. qtkit's `qtkit_follow_text_size()` does, put on by
+`qtkit_start()`, at the start and as the program comes back to the front.
 
 **Qt does take the size once.** It reads Android's fonts at the first start
 on a screen of a given density, the phone's scale in them, and keeps them
@@ -5541,9 +5546,11 @@ in `style.json`, which does not say the scale. qtkit's
 `qtkit_follow_text_size()` scales them again: a fresh install on a phone at
 2.0 came up at four times the size (emulator, 2026-12-21), while one
 installed over an older copy looked right. So the scale of that first start
-is kept beside the file, one for light and one for dark, and only the
-difference is applied. Reported to
-qtkit; ours goes when qtkit does it.
+was kept beside the file, one for light and one for dark, and only the
+difference applied, by `src/ui/text_size.cpp`. Reported to qtkit, which
+holds Qt's own font against the size Android's theme wrote from
+2026-12-23; with both, a program installed at 2.0 came out at half size,
+so ours went with the bump to qtkit 8668e03 (2026-12-24).
 
 **The graph had to be made for it.** Every label row in it was 14 pixels,
 the gutters fixed and the space under the plot 30, which at twice the size
@@ -19191,7 +19198,8 @@ reading the graph.
 Unix, and Android's bridge does not read the labelled-by relation that
 Orca does. The bridge speaks the name, then ", " and the description,
 so on Android each labelled drop-down now takes its label, colon
-dropped, as its description (`bbq_describe_by_label`, 0f70add). Only on
+dropped, as its description (`bbq_describe_by_label`, 0f70add; since
+2026-12-24 `qtkit_combo_box` does it itself, as it is shown). Only on
 Android, since Orca would hear the label twice. Checked on the API 33
 emulator rather than the phone, per the holder's rule of 2026-10-29:
 "Akima, Interpolation", "30 min, Rounding", "Auto, Layout", "Auto,

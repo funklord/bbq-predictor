@@ -576,11 +576,8 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 		if (qobject_cast<QComboBox *>(control) == nullptr) {
 			control->setAccessibleName(QString(text).remove(QLatin1Char(':')));
 		}
-#ifdef Q_OS_ANDROID
-		if (QComboBox *box = qobject_cast<QComboBox *>(control)) {
-			bbq_describe_by_label(box, text);
-		}
-#endif
+		/* A drop-down, a qtkit_combo_box, is described by this label as
+		 * it is shown on a phone, where Android reads no buddy. */
 		return label;
 	};
 
@@ -972,14 +969,6 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
  * The desktop shape is unaffected: it is never stacked, so this returns
  * true for it at every size, exactly as before.
  */
-void bbq_describe_by_label(QComboBox *box, const QString &label) {
-	QString said = label;
-	while (said.endsWith(QLatin1Char(':'))) {
-		said.chop(1);
-	}
-	box->setAccessibleDescription(said.trimmed());
-}
-
 bool bbq_main_window::wants_wide_controls() const {
 	return !m_metrics.stack_controls || width() >= 600;
 }
@@ -2573,12 +2562,10 @@ QDialog *bbq_main_window::make_grill_dialog() {
 		}
 		/* Named as the window's drop-downs are (sec 16.128, 16.133): the
 		 * label is the box's buddy, and Android, which reads no buddy,
-		 * hears it as the description, "Default (25 C), Warm enough at". */
+		 * hears it from qtkit_combo_box as the description,
+		 * "Default (25 C), Warm enough at". */
 		QLabel *named = new QLabel(label, dialog);
 		named->setBuddy(box);
-#ifdef Q_OS_ANDROID
-		bbq_describe_by_label(box, label);
-#endif
 		form->addRow(named, box);
 		boxes.push_back(box);
 	}

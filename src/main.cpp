@@ -23,16 +23,15 @@
 #include "qtkit/qtkit_font.h"
 #include "qtkit/qtkit_list.h"
 #include "qtkit/qtkit_plain.h"
+#include "qtkit/qtkit_start.h"
 #include "qtkit/qtkit_single_instance.h"
 #include "qtkit/qtkit_stop_signals.h"
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_surface_guard.h"
-#include "ui/accessibility.h"
 #ifdef BBQ_PORTAL
 #include "ui/desktop_portal.h"
 #endif
 #include "ui/main_window.h"
-#include "ui/text_size.h"
 #include "ui/tray_icon.h"
 #include "ui/widget_picture.h"
 #ifdef BBQ_TUI
@@ -615,13 +614,9 @@ int main(int argc, char *argv[]) {
 	if (draws && !in_terminal) {
 		QApplication &shown = *static_cast<QApplication *>(app.get());
 		qtkit_style::install(shown);
-		/* The lists in the dialogs; the controls ask by name (sec 10.8). */
-		qtkit_scroll_lists_by_finger(shown);
 		/* TDE's own font: Qt's guess there is a size larger than every
 		 * program beside it, and the graph's labels are sized from it. */
 		qtkit_follow_desktop_font();
-		/* A phone's "Font size", which Qt does not follow (sec 11.21). */
-		bbq_follow_text_size(shown);
 	}
 
 	/*
@@ -1176,21 +1171,23 @@ int main(int argc, char *argv[]) {
 	}
 
 	/*
-	 * Before any widget exists, so no accessible interface is cached
-	 * from Qt's own factory first (sec 10.7) -- and only where widgets
-	 * will exist at all, since a headless run installs a factory for
-	 * nothing.
+	 * Before the first window and after the font, every mend qtkit has of
+	 * a whole program (sec 1): among them, with a screen reader on, Qt
+	 * on Android aborts as a second window opens and every drop-down is
+	 * one (sec 11.19); before Android 11 it aborts as a slider is told of
+	 * (sec 10.7); a phone's "Font size" is not followed (sec 11.21); and
+	 * places and stations, named by whoever answers, are shown as they
+	 * are and never as styled text. In a terminal four pixels are four
+	 * cells and nothing is touched by a finger, so there it is the three
+	 * the terminal had before.
 	 */
-	bbq_install_accessibility_workaround();
-
-	/* Before the first window: with a screen reader on, Qt on Android
-	 * aborts as a second one opens, and every drop-down is one (sec 11.19). */
-	qtkit_guard_surfaces(*qApp);
-
-	/* Places and stations are named by whoever answers, and a label or a
-	 * tooltip shows a name as it is, never as styled text. */
-	qtkit_show_words_as_written(*qApp);
-	qtkit_copy_from_lists(*qApp);
+	if (in_terminal) {
+		qtkit_guard_surfaces(*qApp);
+		qtkit_show_words_as_written(*qApp);
+		qtkit_copy_from_lists(*qApp);
+	} else {
+		qtkit_start(*qApp);
+	}
 
 	/* A logout or a kill ends it as Quit does, with the archive closed.
 	 * qtty has the terminal's own to put back. */

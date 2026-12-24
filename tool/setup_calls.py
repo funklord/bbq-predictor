@@ -18,6 +18,7 @@ reason it is there. Adding one is a decision -- this is not a list of
 everything main does, it is the list of things whose loss is invisible.
 """
 
+import re
 import sys
 from pathlib import Path
 
@@ -30,11 +31,13 @@ SOURCE = ROOT / "src" / "main.cpp"
 
 REQUIRED = (
 	(
-		"bbq_install_accessibility_workaround",
+		"qtkit_start",
 		1,
-		"Qt Widgets aborts on Android whenever a secondary window opens "
-		"while an accessibility service is running (sec 10.7) -- which is "
-		"to say, for the people who most need the screen described.",
+		"qtkit's mends of a whole program: among them, Qt Widgets on "
+		"Android aborts as a secondary window opens while an "
+		"accessibility service is running (sec 11.19), and before Android "
+		"11 as a slider is told of (sec 10.7) -- which is to say, for the "
+		"people who most need the screen described.",
 	),
 	(
 		"bbq_ensure_tls_backend",
@@ -49,8 +52,12 @@ REQUIRED = (
 
 
 def call_sites(text, name):
-	"""Calls, not declarations: the name followed by an empty argument list."""
-	return text.count(name + "()")
+	"""Calls, not declarations: the name followed by its argument list.
+
+	main.cpp declares none of these, so a name and an open parenthesis
+	is a call there, with or without arguments.
+	"""
+	return len(re.findall(r"(?<![A-Za-z0-9_])" + re.escape(name) + r"\(", text))
 
 
 def control_passes():
@@ -59,7 +66,7 @@ def control_passes():
 	A gate that reports an absence reads identically whether it looked or
 	not, so both answers are provoked here before any file is read.
 	"""
-	present = "\tbbq_thing();\n\tbbq_thing();\n"
+	present = "\tbbq_thing();\n\tbbq_thing(*qApp);\n\tnot_bbq_thing();\n"
 	return call_sites(present, "bbq_thing") == 2 and \
 	       call_sites("nothing here", "bbq_thing") == 0
 

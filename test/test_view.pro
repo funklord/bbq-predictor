@@ -11,13 +11,14 @@ SOURCES += test_view.cpp \
 	$$PWD/../src/graph/simplify.cpp \
 	$$PWD/../src/graph/sweep.cpp \
 	$$PWD/../src/model/band_file.cpp \
-	$$PWD/../src/ui/accessibility.cpp \
-	$$PWD/../src/ui/theme.cpp
+	$$PWD/../src/ui/theme.cpp \
+	$$PWD/../qtkit/src/qtkit_value_guard.cpp
 
 HEADERS += \
 	$$PWD/../src/graph/forecast_graph.h \
 	$$PWD/../src/graph/simplify.h \
 	$$PWD/../src/graph/sweep.h \
 	$$PWD/../src/model/band_file.h \
-	$$PWD/../src/ui/accessibility.h \
-	$$PWD/../src/ui/theme.h
+	$$PWD/../src/ui/theme.h \
+	$$PWD/../qtkit/include/qtkit/qtkit_value_guard.h
+INCLUDEPATH += $$PWD/../qtkit/include

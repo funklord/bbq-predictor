@@ -19,6 +19,7 @@
 
 #include <QAccessible>
 #include <QLabel>
+#include <QScopeGuard>
 #include <QScrollBar>
 #include <QSlider>
 
@@ -29,7 +30,7 @@
 #include "model/composite.h"
 #include "model/grill.h"
 #include <QTimeZone>
-#include "ui/accessibility.h"
+#include "qtkit/qtkit_value_guard.h"
 #include "ui/theme.h"
 
 /*
@@ -587,64 +588,38 @@ void test_view::the_count_is_bounded() {
 
 void test_view::a_slider_reports_no_value_to_accessibility() {
 	/*
-	 * Sec 10.6. Qt's Android bridge builds an AccessibilityNodeInfo
-	 * RangeInfo for any widget whose accessible interface offers a
-	 * VALUE, using a constructor that does not exist before API 33, and
-	 * aborts the process when it fails. The workaround hands those
-	 * widgets an interface with no value interface at all.
-	 *
-	 * That property is what this checks. It cannot check the Android
-	 * half -- there is no Android here -- but it checks the half that
-	 * was written, and the half that would silently stop working if a
-	 * later Qt returned something else from QAccessibleWidget.
+	 * Sec 10.7. Qt's Android bridge tells a screen reader how far along a
+	 * slider or a scroll bar is with a constructor Android has from 11 on,
+	 * and before that the refusal ends the program at the next call.
+	 * qtkit's value guard turns itself on there and hands those widgets an
+	 * interface with no value, saying it in words instead. Turned on here
+	 * as Android 10 turns it on, so this checks that our build carries it
+	 * and that it reaches our steadiness slider; the Android half is
+	 * `make check-android-accessibility`.
 	 */
+	const auto told_again = qScopeGuard([]() { qtkit_set_values_told(true); });
+	qtkit_set_values_told(false);
+
 	QSlider slider;
+	slider.setAccessibleName(QStringLiteral("Steady scale"));
+	slider.setRange(0, 100);
+	slider.setValue(40);
 	QScrollBar bar;
-	QLabel label;
 
-	QAccessibleInterface *from_slider =
-	        bbq_accessible_without_value(QString(), &slider);
-	QVERIFY2(from_slider != nullptr, "the factory declined a slider");
+	QAccessibleInterface *from_slider = QAccessible::queryAccessibleInterface(&slider);
+	QVERIFY2(from_slider != nullptr, "a slider has no accessible interface");
 	QVERIFY2(from_slider->valueInterface() == nullptr,
-	         "a slider still offers a value, which is what crashes Android");
+	         "a slider still offers a value, which is what ends the program on Android 10");
+	QVERIFY2(from_slider->text(QAccessible::Description).contains(QStringLiteral("40")),
+	         "the slider's value is not said in words either");
 
 	/*
-	 * The scrollbar matters more than the slider: Qt creates those
-	 * itself inside every scrollable view, so no application choice
-	 * avoids them.
+	 * The scroll bar matters more than the slider: Qt makes those itself
+	 * inside every scrollable view, so no choice of ours avoids them.
 	 */
-	QAccessibleInterface *from_bar = bbq_accessible_without_value(QString(), &bar);
-	QVERIFY2(from_bar != nullptr, "the factory declined a scrollbar");
-	QVERIFY2(from_bar->valueInterface() == nullptr,
-	         "a scrollbar still offers a value");
-
-	/*
-	 * Everything else is left to Qt. Declining is how the workaround
-	 * stays narrow: a factory that answered for every object would
-	 * replace accessibility wholesale rather than withhold one field.
-	 */
-	QVERIFY2(bbq_accessible_without_value(QString(), &label) == nullptr,
-	         "the factory answered for a widget it has no business with");
-
-	/*
-	 * HANDED TO THEIR OWNER, which is not the same as deleted.
-	 *
-	 * In the running program Qt's accessibility cache owns whatever a
-	 * factory returns. This test calls the factory directly and
-	 * registered nothing, so the two interfaces were nobody's -- leaked
-	 * until a sanitizer run said so: 240 bytes in 8 allocations, the
-	 * two objects and what QAccessibleWidget hangs off them.
-	 *
-	 * `delete` does not compile here, and that is Qt being explicit
-	 * rather than awkward: `~QAccessibleInterface` is PROTECTED, which
-	 * says the cache destroys these and a caller does not. So they are
-	 * registered and released through the same door they would take in
-	 * the application.
-	 */
-	QAccessible::deleteAccessibleInterface(
-	        QAccessible::registerAccessibleInterface(from_slider));
-	QAccessible::deleteAccessibleInterface(
-	        QAccessible::registerAccessibleInterface(from_bar));
+	QAccessibleInterface *from_bar = QAccessible::queryAccessibleInterface(&bar);
+	QVERIFY2(from_bar != nullptr, "a scroll bar has no accessible interface");
+	QVERIFY2(from_bar->valueInterface() == nullptr, "a scroll bar still offers a value");
 }
 
 /*

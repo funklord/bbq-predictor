@@ -39,10 +39,10 @@
 #include "store/history.h"
 #include "ui/layout.h"
 #include "qtkit/qtkit_flow_layout.h"
+#include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_style.h"
 #include "ui/locator.h"
 #include "ui/main_window.h"
-#include "ui/text_size.h"
 #include "ui/tray_icon.h"
 #include "wu/feed.h"
 
@@ -135,7 +135,6 @@ private slots:
 	void the_tray_says_how_old_its_reading_is();
 	void the_tray_menu_starts_it_at_the_login();
 	void text_twice_the_size_is_cut_nowhere();
-	void the_scale_in_qts_own_fonts_is_remembered();
 	void the_tray_reads_the_owner_of_now_not_the_finest_band();
 	void the_tray_says_nought_not_minus_nought();
 	void every_labelled_control_is_named_by_its_label();
@@ -1321,35 +1320,6 @@ void test_window::text_twice_the_size_is_cut_nowhere() {
 }
 
 /*
- * Qt keeps the font sizes of its first start on a phone, scaled and with no
- * word of it (sec 11.21).
- */
-void test_window::the_scale_in_qts_own_fonts_is_remembered() {
-	QTemporaryDir made;
-	QCOMPARE(bbq_style_text_scale(made.path(), 2.0), 1.0);
-	QFile style(made.filePath(QStringLiteral("style.json")));
-	QVERIFY(style.open(QIODevice::WriteOnly) && style.write("{}") == 2);
-	QCOMPARE(bbq_style_text_scale(made.path(), 2.0), 2.0);
-	/* The owner has changed it since; Qt's fonts have not. */
-	QCOMPARE(bbq_style_text_scale(made.path(), 1.3), 2.0);
-
-	/* From before it was written down, where nobody knows. */
-	QTemporaryDir older;
-	QFile old(older.filePath(QStringLiteral("style.json")));
-	QVERIFY(old.open(QIODevice::WriteOnly));
-	QVERIFY(old.setFileTime(QDateTime::currentDateTime().addDays(-3),
-	                        QFileDevice::FileModificationTime));
-	old.close();
-	QCOMPARE(bbq_style_text_scale(older.path(), 1.3), 1.0);
-	QCOMPARE(bbq_style_text_scale(older.path(), 2.0), 1.0);
-
-	QFile spoilt(made.filePath(QStringLiteral("bbq-text-scale")));
-	QVERIFY(spoilt.open(QIODevice::WriteOnly) && spoilt.write("nan") == 3);
-	spoilt.close();
-	QCOMPARE(bbq_style_text_scale(made.path(), 1.3), 1.3);
-}
-
-/*
  * The desktop's file is the choice and its only copy (sec 4.6): written with
  * no window asked for, and read again each time the menu opens.
  */
@@ -1526,10 +1496,19 @@ void test_window::a_drop_down_says_its_label_where_android_reads_it() {
 	bare.addItem(QStringLiteral("Akima"));
 	QCOMPARE(spoken(&bare), QStringLiteral("Akima"));
 
-	QComboBox labelled;
-	labelled.addItem(QStringLiteral("Akima"));
-	bbq_describe_by_label(&labelled, QStringLiteral("Interpolation:"));
-	QCOMPARE(spoken(&labelled), QStringLiteral("Akima, Interpolation"));
+	/* As on a phone, where qtkit_combo_box describes itself by its label
+	 * as it is shown; on a desktop Orca reads the buddy, and would hear
+	 * the label twice. */
+	const bool was_in_window = qtkit_in_window();
+	const auto as_before = qScopeGuard([was_in_window]() { qtkit_set_in_window(was_in_window); });
+	qtkit_set_in_window(true);
+	QWidget form;
+	QLabel *named = new QLabel(QStringLiteral("Interpolation:"), &form);
+	qtkit_combo_box *labelled = new qtkit_combo_box(&form);
+	labelled->addItem(QStringLiteral("Akima"));
+	named->setBuddy(labelled);
+	form.show();
+	QCOMPARE(spoken(labelled), QStringLiteral("Akima, Interpolation"));
 }
 
 void test_window::the_tray_says_nought_not_minus_nought() {
