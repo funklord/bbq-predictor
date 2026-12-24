@@ -1,3 +1,15 @@
+bbq-predictor (0.85) unstable; urgency=medium
+
+  * Android 10 phones have the steadiness slider as newer ones do, and a
+    screen reader says its value.
+  * At a large text size the status line under the graph shows all its
+    lines.
+  * On a phone a changed display size is drawn at once, a page dragged
+    slowly stays where it is let go, and a button tapped beside a field
+    with the keyboard up does what it says.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Thu, 24 Dec 2026 14:49:28 +0100
+
 bbq-predictor (0.84-002) unstable; urgency=medium
 
   * The server keeps the age of the readings it did not fetch in a round;
