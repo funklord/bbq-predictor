@@ -19413,3 +19413,21 @@ the backgrounded shell was frozen while the screen was off; the log
 does not say. With the network gone there is no way to reach the phone
 and undo it. Ask the holder to switch networks instead, and capture on
 dl180g6-01 meanwhile.
+
+## 16.139 The station list was filled again under an open drop-down
+
+`refresh_station_list` emptied the box and filled it afresh whenever
+discovery answered or a pin changed. With the list open, or a finger on
+it, the row under the finger was another station's by the time it was
+let go of (qtkit's *Lists*, measured there). Since qtkit 9bbd7fc it asks
+`qtkit_refill`, which fills at once or, while the box is pressed or a
+menu, list or sheet is open, once when that is over; the fill describes
+the entries and `qtkit_fill_combo` leaves the box alone where they are
+the ones it holds. The bold of a pinned row is set after, on every row,
+since the fill reuses rows.
+
+`qtkit_fill_combo` alone was not enough here: it declines an open list
+and expects a program that looks again in a few seconds, and this one
+looks only when discovery or a pin says so. Tried with the wait taken
+out, `the_station_list_is_not_filled_while_it_is_open` failed with the
+new station never listed.

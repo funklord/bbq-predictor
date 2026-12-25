@@ -95,6 +95,7 @@ private slots:
 	void a_fix_is_answered_exactly_once();
 	void the_tray_does_not_call_a_future_stamp_fresh();
 	void a_label_is_not_stored_as_a_station_id();
+	void the_station_list_is_not_filled_while_it_is_open();
 	void a_place_found_becomes_the_place_watched();
 	void no_window_is_claimed_only_as_far_as_the_forecast_goes();
 
@@ -213,6 +214,45 @@ void test_window::a_label_is_not_stored_as_a_station_id() {
 	window.watch_station(label);
 
 	QCOMPARE(bbq_settings::station(), near.id);
+}
+
+/*
+ * A discovery round that lands while the station list is open waits until
+ * it is closed, and the entries already there are left alone (sec 16.139).
+ * Emptied and filled under an open list, the row under the finger was
+ * another station's by the time it was let go of.
+ */
+void test_window::the_station_list_is_not_filled_while_it_is_open() {
+	bbq_settings::set_station(QString());
+
+	QTemporaryDir directory;
+	bbq_main_window window;
+	QVERIFY(window.feed()->open_history(
+	        directory.filePath(QStringLiteral("h.sqlite"))));
+
+	bbq_station first;
+	first.id = QStringLiteral("ITESTOPEN1");
+	first.distance_km = 1.0;
+	QVERIFY(window.feed()->history().remember_station(first));
+	window.refresh_station_list();
+	QCOMPARE(window.m_station_box->count(), 1);
+
+	window.show();
+	QVERIFY(QTest::qWaitForWindowExposed(&window));
+	window.m_station_box->showPopup();
+	QTRY_VERIFY(window.m_station_box->view()->isVisible());
+
+	bbq_station second;
+	second.id = QStringLiteral("ITESTOPEN2");
+	second.distance_km = 0.5;
+	QVERIFY(window.feed()->history().remember_station(second));
+	window.refresh_station_list();
+	QTest::qWait(200);
+	QCOMPARE(window.m_station_box->count(), 1);
+
+	window.m_station_box->hidePopup();
+	QTRY_COMPARE(window.m_station_box->count(), 2);
+	QVERIFY(window.m_station_box->findData(second.id) >= 0);
 }
 
 /*

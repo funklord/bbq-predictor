@@ -39,6 +39,7 @@
 #include "qtkit/qtkit_field.h"
 #include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_flow_layout.h"
+#include "qtkit/qtkit_refill.h"
 #include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_style.h"
 
@@ -2577,6 +2578,18 @@ void bbq_main_window::refresh_station_list() {
 	}
 
 	/*
+	 * Not while somebody has hold of it (sec 16.139). A discovery round
+	 * that lands while the drop-down is open, or a finger is on it,
+	 * waits until it is let go of, once however often it was asked.
+	 */
+	if (m_station_refill == nullptr) {
+		m_station_refill = new qtkit_refill(m_station_box, [this] { fill_station_list(); });
+	}
+	m_station_refill->ask();
+}
+
+void bbq_main_window::fill_station_list() {
+	/*
 	 * THE STATION IN USE, not the configured one (sec 14.12).
 	 *
 	 * --station overrides the configuration for a run and deliberately
@@ -2591,17 +2604,16 @@ void bbq_main_window::refresh_station_list() {
 	const QString watched = m_feed->station();
 
 	/*
-	 * Rebuilt wholesale rather than patched. The list is short, it
-	 * changes only when discovery runs or a pin is toggled, and a
-	 * partial update is how a control ends up disagreeing with the
-	 * thing it describes -- which this project has already paid for
-	 * twice (sec 3.11.5).
+	 * Described whole each time rather than patched: the list is short,
+	 * and a partial update is how a control ends up disagreeing with the
+	 * thing it describes, which this project has already paid for twice
+	 * (sec 3.11.5). qtkit_fill_combo then leaves the box alone where the
+	 * entries are the ones it holds (sec 16.139).
 	 */
-	const QSignalBlocker quiet(m_station_box);
-	m_station_box->clear();
-
 	const std::vector<bbq_station> known = m_feed->stations();
-	bool watched_listed = false;
+	QList<qtkit_combo_item> items;
+	QList<bool> marked;
+	int chosen = -1;
 
 	for (const bbq_station &one : known) {
 		/*
@@ -2618,27 +2630,11 @@ void bbq_main_window::refresh_station_list() {
 			label += bbq_describe_distance(one.distance_km);
 		}
 
-		m_station_box->addItem(label, one.id);
-
-		if (one.pinned) {
-			QFont marked = m_station_box->font();
-			marked.setBold(true);
-			m_station_box->setItemData(m_station_box->count() - 1, marked,
-			                           Qt::FontRole);
-		}
-
 		if (one.id == watched) {
-			m_station_box->setCurrentIndex(m_station_box->count() - 1);
-			watched_listed = true;
+			chosen = int(items.size());
 		}
-	}
-
-	/* Nothing watched, so none is shown as though it were. */
-	if (watched.isEmpty()) {
-		m_station_box->setCurrentIndex(-1);
-		if (!known.empty()) {
-			m_station_box->lineEdit()->setPlaceholderText(tr("choose a station"));
-		}
+		items.append({label, one.id});
+		marked.append(one.pinned);
 	}
 
 	/*
@@ -2646,9 +2642,26 @@ void bbq_main_window::refresh_station_list() {
 	 * to show. It is the ordinary case on a fresh install, where the id
 	 * came from a setting or the command line.
 	 */
-	if (!watched.isEmpty() && !watched_listed) {
-		m_station_box->addItem(watched, watched);
-		m_station_box->setCurrentIndex(m_station_box->count() - 1);
+	if (!watched.isEmpty() && chosen < 0) {
+		chosen = int(items.size());
+		items.append({watched, watched});
+		marked.append(false);
+	}
+
+	const QSignalBlocker quiet(m_station_box);
+	if (qtkit_fill_combo(m_station_box, items, chosen)) {
+		qDebug("bbq-predictor: station list filled, %d entries, row %d chosen", int(items.size()), chosen);
+	}
+
+	QFont bold = m_station_box->font();
+	bold.setBold(true);
+	for (int at = 0; at < m_station_box->count() && at < marked.size(); ++at) {
+		m_station_box->setItemData(at, marked.at(at) ? QVariant(bold) : QVariant(), Qt::FontRole);
+	}
+
+	/* Nothing watched, so none is shown as though it were. */
+	if (watched.isEmpty() && !known.empty()) {
+		m_station_box->lineEdit()->setPlaceholderText(tr("choose a station"));
 	}
 
 	if (m_pin_box != nullptr) {

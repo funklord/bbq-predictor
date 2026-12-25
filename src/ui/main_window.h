@@ -23,6 +23,7 @@
 class QCheckBox;
 class QPushButton;
 class QComboBox;
+class qtkit_refill;
 class QLabel;
 class QLineEdit;
 class bbq_forecast_graph;
@@ -215,6 +216,8 @@ private:
 	 * not require finding it on a map first.
 	 */
 	QComboBox *m_station_box;
+	/* Fills it once nobody has hold of it (sec 16.139). */
+	qtkit_refill *m_station_refill = nullptr;
 	QCheckBox *m_pin_box = nullptr;
 	QPushButton *m_find_button = nullptr;
 
@@ -282,6 +285,7 @@ private:
 
 	/* Rebuilt whenever discovery finds something or a pin changes. */
 	void refresh_station_list();
+	void fill_station_list();
 	bbq_locator *m_locator = nullptr;
 	void watch_station(const QString &id);
 
