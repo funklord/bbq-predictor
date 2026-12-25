@@ -1,3 +1,17 @@
+bbq-predictor (0.86) unstable; urgency=medium
+
+  * The station list is not refilled while its drop-down is open, so the
+    station tapped is the one chosen.
+  * The mouse wheel scrolls the controls without changing the setting
+    under the pointer.
+  * A screen reader says the grilling verdict when it changes.
+  * On Android, Settings from the power note opens over the app, and Back
+    returns to it.
+  * On a phone, lists scroll under a finger instead of choosing, and the
+    scroll bar can be held.
+
+ -- Nabeel Sowan <nabeel@vibes.se>  Fri, 25 Dec 2026 19:17:49 +0100
+
 bbq-predictor (0.85) unstable; urgency=medium
 
   * Android 10 phones have the steadiness slider as newer ones do, and a
