@@ -3,7 +3,7 @@
 Not written here. Exempt from the style gate by the `vendor` component.
 
 - `situ.h`, `situ.hpp`, `situ.c` -- situ's runtime, copied from the
-  installed `situc` package, 1.05 (`/usr/share/situc/runtime/`).
+  installed `situc` package, 1.20 (`/usr/share/situc/runtime/`).
 - `bbq.hpp` -- generated from `../bbq.situ` by the same package's `situc`.
   Its first line names the release, and so changes with each one:
 
@@ -35,6 +35,14 @@ two-entry `index_body` complete one entry short, as 601fa96 also did
 (20261029T0315Z). None of those was taken. 714ac3c passes, so the case
 is on by default now. Take a new commit only after re-running
 `make fuzz-wire`, and regenerate all four files together, never one.
+
+Measured for situ 1.20 (2026-12-25): `situ.c` and `situ.hpp`
+byte-identical to 1.05's; `situ.h` gained the helpers that hold a run's
+byte count at 2^32 rather than wrapping (`situ_need_mul_u32`,
+`situ_element_u32`), which `bbq.hpp` now calls where it multiplied a
+count by an element's width; and a check names the run it refused in
+member order. `make fuzz-wire` 1,180,731 runs
+in 301 s, clean, at load 150.
 
 Measured for situ 1.05 (2026-12-17): `situ.c` and `situ.hpp`
 byte-identical to 1.01's; `situ.h` gained helpers. `bbq.hpp` adds lengths
