@@ -184,11 +184,10 @@ void bbq_schedule_background_fetch();
 
 /*
  * Whether a widget is on the home screen and power saving keeps Android
- * from running that fetch (sec 17.11), and the page where it can be
- * allowed. No, and nothing, off Android.
+ * from running that fetch (sec 17.11). No off Android. The page where it
+ * can be allowed is qtkit's to open (qtkit_android_page.h).
  */
 bool bbq_background_held_back();
-void bbq_open_app_settings();
 
 /*
  * Whether Android keeps the network from this app while the phone has one

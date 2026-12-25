@@ -36,6 +36,7 @@
 
 #include <memory>
 
+#include "qtkit/qtkit_android_page.h"
 #include "qtkit/qtkit_field.h"
 #include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_flow_layout.h"
@@ -563,7 +564,9 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 	                      "this app is closed. To allow it, open Settings, then Battery, "
 	                      "then Unrestricted.")),
 	        power_open, power_no, finger_height);
-	connect(power_open, &QPushButton::clicked, this, [] { bbq_open_app_settings(); });
+	/* Over the app, so that Back comes to it again (sec 16.140). */
+	connect(power_open, &QPushButton::clicked, this,
+	        [] { qtkit_open_android_page(qtkit_android_page::this_program); });
 	connect(power_no, &QPushButton::clicked, this, [this] {
 		bbq_settings::decline_power_note();
 		show_power_note(false);

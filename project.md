@@ -19431,3 +19431,16 @@ and expects a program that looks again in a few seconds, and this one
 looks only when discovery or a pin says so. Tried with the wait taken
 out, `the_station_list_is_not_filled_while_it_is_open` failed with the
 new station never listed.
+
+## 16.140 Settings, from the power note, left the app behind
+
+The power note's Settings button (sec 17.11) opened the app's page in
+Android's settings as a task of its own, so Back from it went to the
+home screen rather than to the app. It now asks
+`qtkit_open_android_page(this_program)`, which opens the page over the
+activity and falls back to the nearest page a phone has; `openSettings`
+in GraphWidget.java is gone. qtkit tested Back from such a page on its
+phones (its 6258be8, a395475). Here it was built for Android and the app
+started on a hull phone; the button was not pressed there, the note
+needing a widget on the home screen, which a hull phone cannot be given
+without a launcher being driven by hand.

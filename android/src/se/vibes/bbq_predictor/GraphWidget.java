@@ -12,10 +12,8 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.PowerManager;
-import android.provider.Settings;
 import android.text.format.DateUtils;
 import android.widget.RemoteViews;
 
@@ -174,14 +172,6 @@ public class GraphWidget extends AppWidgetProvider {
 			return 0;
 		}
 		return info.getType() == ConnectivityManager.TYPE_MOBILE ? 1 : 2;
-	}
-
-	/* This app's page in Android's settings, where Battery is. */
-	public static void openSettings(Context context) {
-		Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-		        Uri.fromParts("package", context.getPackageName(), null));
-		intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-		context.startActivity(intent);
 	}
 
 	/*

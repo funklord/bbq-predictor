@@ -690,17 +690,6 @@ bbq_network_block bbq_network_blocked() {
 #endif
 }
 
-void bbq_open_app_settings() {
-#ifdef Q_OS_ANDROID
-	const QJniObject context = QNativeInterface::QAndroidApplication::context();
-	if (context.isValid()) {
-		QJniObject::callStaticMethod<void>("se/vibes/bbq_predictor/GraphWidget",
-		                                   "openSettings",
-		                                   "(Landroid/content/Context;)V", context.object());
-	}
-#endif
-}
-
 void bbq_schedule_background_fetch() {
 #ifdef Q_OS_ANDROID
 	QJniObject context = QNativeInterface::QAndroidApplication::context();
