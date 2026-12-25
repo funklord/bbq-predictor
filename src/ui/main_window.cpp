@@ -2523,6 +2523,10 @@ QDialog *bbq_main_window::make_grill_dialog() {
 		 * hears it from qtkit_combo_box as the description,
 		 * "Default (25 C), Warm enough at". */
 		QLabel *named = new QLabel(label, dialog);
+		/* Wrapped, or the longest label sets how narrow the dialog can be:
+		 * at twice the text with a finger's scroll bar, a pixel wider than
+		 * the phone (sec 16.143). */
+		named->setWordWrap(true);
 		named->setBuddy(box);
 		form->addRow(named, box);
 		boxes.push_back(box);

@@ -19470,3 +19470,14 @@ line, so a score that moves is heard too. How often that is while the
 app is open was not measured; heard after each round that changes the
 line is taken as right, as somebody watching sees it then. `the_verdict_is_said_when_it_changes` heard nothing without
 it.
+
+## 16.143 A finger's scroll bar made the grilling dialog a pixel too wide
+
+qtkit 52cc439 gives a scroll bar a finger's width under touch, 20 px at
+twice the text, so that it can be held. The grilling dialog's form
+asked for its widest row plus that bar, and its widest row was a label
+that did not wrap, "Wind that does no harm" at 319 px: 361 in a 360 px
+phone window, which `text_twice_the_size_is_cut_nowhere` caught. The
+row labels wrap now, and the widest thing in the form is a drop-down.
+Letting the drop-downs shrink was tried first and changed nothing, as
+none of them was the widest.
