@@ -19456,3 +19456,17 @@ the control, on the controls and on the grilling dialog's form; where
 nothing scrolls the control keeps it. A mouse, the keyboard and a finger
 set them as before. `the_wheel_over_the_controls_changes_no_setting`
 failed without it, the method moved one row down.
+
+## 16.142 The verdict changed without a screen reader saying so
+
+The line over the graph is the app's answer, and it is written again
+whenever a band lands: a window found, gone, or scored anew. A label
+tells no screen reader its words changed, so somebody who hears the
+screen learned of a new verdict only by going back to it.
+`qtkit_announce_changes` (qtkit 9bbd7fc) says its words once they have
+stood still for 400 ms, and only where the line can be seen: in graph
+only mode, hidden, it says nothing. The record note is part of the
+line, so a score that moves is heard too. How often that is while the
+app is open was not measured; heard after each round that changes the
+line is taken as right, as somebody watching sees it then. `the_verdict_is_said_when_it_changes` heard nothing without
+it.

@@ -97,6 +97,7 @@ private slots:
 	void a_label_is_not_stored_as_a_station_id();
 	void the_station_list_is_not_filled_while_it_is_open();
 	void the_wheel_over_the_controls_changes_no_setting();
+	void the_verdict_is_said_when_it_changes();
 	void a_place_found_becomes_the_place_watched();
 	void no_window_is_claimed_only_as_far_as_the_forecast_goes();
 
@@ -215,6 +216,33 @@ void test_window::a_label_is_not_stored_as_a_station_id() {
 	window.watch_station(label);
 
 	QCOMPARE(bbq_settings::station(), near.id);
+}
+
+namespace {
+QStringList announced;
+void hear(QAccessibleEvent *event) {
+	if (event->type() == QAccessible::Announcement) {
+		announced << static_cast<QAccessibleAnnouncementEvent *>(event)->message();
+	}
+}
+} // namespace
+
+/*
+ * The verdict is said to a screen reader when it changes, once it stands
+ * still (sec 16.142), and not before it is seen.
+ */
+void test_window::the_verdict_is_said_when_it_changes() {
+	bbq_main_window window;
+	window.show();
+	QVERIFY(QTest::qWaitForWindowExposed(&window));
+
+	announced.clear();
+	QAccessible::installUpdateHandler(hear);
+	const auto restore = qScopeGuard([] { QAccessible::installUpdateHandler(nullptr); });
+
+	window.m_verdict->setText(QStringLiteral("Grill Sat 12:00 to 15:00"));
+	window.m_verdict->repaint();
+	QTRY_COMPARE(announced, QStringList{QStringLiteral("Grill Sat 12:00 to 15:00")});
 }
 
 /*

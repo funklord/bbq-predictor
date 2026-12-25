@@ -37,6 +37,7 @@
 #include <memory>
 
 #include "qtkit/qtkit_android_page.h"
+#include "qtkit/qtkit_announce.h"
 #include "qtkit/qtkit_field.h"
 #include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_flow_layout.h"
@@ -126,6 +127,12 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 	 */
 	m_verdict = new QLabel(this);
 	m_verdict->setTextFormat(Qt::PlainText);
+	/*
+	 * Said to a screen reader as it changes, once it stands still (sec
+	 * 16.142): it is the app's answer, and a label's new words reach
+	 * nobody who cannot see them.
+	 */
+	qtkit_announce_changes(m_verdict);
 
 	m_freshness_label = new QLabel(this);
 	m_freshness_label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
