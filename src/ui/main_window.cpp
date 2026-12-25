@@ -43,6 +43,7 @@
 #include "qtkit/qtkit_refill.h"
 #include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_style.h"
+#include "qtkit/qtkit_wheel.h"
 
 #include "graph/forecast_graph.h"
 #include "graph/interpolate.h"
@@ -627,6 +628,13 @@ bbq_main_window::bbq_main_window(QWidget *parent, bbq_forecast_graph *graph)
 	 * chart its room has to hand back a way to reach what it displaced.
 	 */
 	qtkit_scroll_by_finger(m_control_scroll);
+
+	/*
+	 * The wheel scrolls the controls, and changes none it passes over
+	 * (sec 16.141): over Interpolation or the steadiness slider a notch
+	 * meant for the page changed the setting and saved it.
+	 */
+	qtkit_wheel_to_page(m_controls);
 
 	layout->addWidget(m_control_scroll, 0);
 
@@ -2555,6 +2563,8 @@ QDialog *bbq_main_window::make_grill_dialog() {
 	questions->setLayout(form);
 	form_scroll *scroll = new form_scroll(dialog);
 	scroll->setWidget(questions);
+	/* Its drop-downs keep their answers under a wheel meant for the form. */
+	qtkit_wheel_to_page(questions);
 
 	QVBoxLayout *layout = new QVBoxLayout(dialog);
 	layout->addWidget(about);

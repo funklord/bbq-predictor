@@ -19444,3 +19444,15 @@ phones (its 6258be8, a395475). Here it was built for Android and the app
 started on a hull phone; the button was not pressed there, the note
 needing a widget on the home screen, which a hull phone cannot be given
 without a launcher being driven by hand.
+
+## 16.141 A wheel over the controls changed a setting
+
+The controls scroll (sec 10.8), and a combo box or a slider takes a notch
+of the wheel by changing its value, focused or not. Scrolling the panel
+with the pointer over Interpolation chose another method and saved it;
+over the steadiness slider it moved the scale. `qtkit_wheel_to_page`
+(qtkit 9bbd7fc) gives the wheel to the page wherever one scrolls round
+the control, on the controls and on the grilling dialog's form; where
+nothing scrolls the control keeps it. A mouse, the keyboard and a finger
+set them as before. `the_wheel_over_the_controls_changes_no_setting`
+failed without it, the method moved one row down.

@@ -96,6 +96,7 @@ private slots:
 	void the_tray_does_not_call_a_future_stamp_fresh();
 	void a_label_is_not_stored_as_a_station_id();
 	void the_station_list_is_not_filled_while_it_is_open();
+	void the_wheel_over_the_controls_changes_no_setting();
 	void a_place_found_becomes_the_place_watched();
 	void no_window_is_claimed_only_as_far_as_the_forecast_goes();
 
@@ -214,6 +215,27 @@ void test_window::a_label_is_not_stored_as_a_station_id() {
 	window.watch_station(label);
 
 	QCOMPARE(bbq_settings::station(), near.id);
+}
+
+/*
+ * A wheel over a control in the scrolling controls changes nothing there
+ * (sec 16.141): over Interpolation it chose another method and saved it.
+ */
+void test_window::the_wheel_over_the_controls_changes_no_setting() {
+	bbq_main_window window;
+	window.resize(800, 300);
+	window.show();
+	QVERIFY(QTest::qWaitForWindowExposed(&window));
+
+	QComboBox *const method = window.m_method_box;
+	QVERIFY(method->count() > 2);
+	method->setCurrentIndex(1);
+	const QPoint middle = method->rect().center();
+	/* Down a notch, which would choose the next method. */
+	QWheelEvent wheel(QPointF(middle), QPointF(method->mapToGlobal(middle)), QPoint(0, 0),
+	                  QPoint(0, -120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+	QApplication::sendEvent(method, &wheel);
+	QCOMPARE(method->currentIndex(), 1);
 }
 
 /*
